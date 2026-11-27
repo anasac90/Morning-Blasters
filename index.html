@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Morning Blasters – ACM Sports Academy</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>⚽ Morning Blasters</h1>
+    <p>Daily 6-a-side at ACM Sports Academy</p>
+    <select id="month" aria-label="Month"></select>
+  </header>
+  <nav id="tabs">
+    <button data-tab="ratings" class="on">Ratings</button>
+    <button data-tab="played">Most Played</button>
+    <button data-tab="matches">Matches</button>
+    <button data-tab="gallery">Gallery</button>
+  </nav>
+  <main id="view"></main>
+  <footer>Rating = Performance 5 + Attendance 3.5 + MOM 1.5 − Losses 1 (max 10). Minimum 30% of the month's days to be rated.</footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

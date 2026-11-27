@@ -1,0 +1,25 @@
+:root{--bg:#f4f7f4;--card:#fff;--text:#16202a;--muted:#667;--green:#1f8a3b;--blue:#2c4fd8;--red:#d33;--gold:#f2b705}
+@media(prefers-color-scheme:dark){:root{--bg:#10161c;--card:#1a232c;--text:#e8eef3;--muted:#9aa7b2}}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--text)}
+header{background:var(--green);color:#fff;padding:16px;text-align:center}
+header h1{margin:0;font-size:1.6rem}header p{margin:4px 0 10px;opacity:.9}
+select{font:inherit;padding:6px 10px;border-radius:8px;border:0}
+nav{display:flex;position:sticky;top:0;background:var(--card);box-shadow:0 1px 4px #0003;z-index:2}
+nav button{flex:1;padding:12px 4px;border:0;background:none;color:var(--text);font:inherit;cursor:pointer;border-bottom:3px solid transparent}
+nav button.on{border-color:var(--green);font-weight:700}
+main{max-width:900px;margin:0 auto;padding:12px}
+.card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}
+th,td{padding:8px 6px;text-align:right;white-space:nowrap}th:nth-child(2),td:nth-child(2){text-align:left}
+th{font-size:.8rem;color:var(--muted)}tr+tr td{border-top:1px solid #8883}
+.rating{font-weight:700;color:var(--green)}.muted{color:var(--muted)}
+.podium{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.podium .card{text-align:center;margin:0}.podium b{display:block;font-size:1.6rem}
+.p1{border-top:4px solid var(--gold)}.p2{border-top:4px solid #b0b8c0}.p3{border-top:4px solid #c8803a}
+.score{font-size:1.4rem;font-weight:700}.blue{color:var(--blue)}.red{color:var(--red)}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.teams h4{margin:0 0 4px}.teams li{list-style:none}.teams ul{margin:0;padding:0}
+.mom{color:var(--gold)}details summary{cursor:pointer;font-weight:600}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
+footer{text-align:center;color:var(--muted);font-size:.8rem;padding:16px}

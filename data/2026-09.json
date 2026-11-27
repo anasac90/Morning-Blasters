@@ -1,0 +1,2256 @@
+{
+ "month": "2026-09",
+ "days": [
+  {
+   "date": "2026-09-01",
+   "blue": 0,
+   "red": 6,
+   "players": [
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Bappu KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Ismail Memattupara",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Junaid P",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Kochu KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nadeem Ellathumad",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nizar TSRA",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sajid KMP",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Salim Memattupara",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Vishnu Badariyyanagar",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-02",
+   "blue": 5,
+   "red": 0,
+   "players": [
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Anas A C",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Bappu KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Haris KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Irshadali Palamthodu",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Majeed Pottammalmad",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Mukthar Edakkaparambu",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Nabeel Chokly",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sadique TSRA",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sahal Munna",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-03",
+   "blue": 0,
+   "red": 7,
+   "players": [
+    {
+     "name": "Anas A C",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Bappu KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Irshadali Palamthodu",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Majeed Pottammalmad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nabeel Chokly",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sadique TSRA",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Yasil Kakkathadam",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-04",
+   "blue": 0,
+   "red": 5,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Irshadali Palamthodu",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Mukthar Edakkaparambu",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Salman Pottammalmad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sinan Ellathumad",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Vishnu Badariyyanagar",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-05",
+   "blue": 0,
+   "red": 2,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Abid KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Afsal Cherur",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Akash Pullippara",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Bappu KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Haris KMP",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Junaid P",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sadique TSRA",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Zinan Mathamkulam",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-06",
+   "blue": 5,
+   "red": 0,
+   "players": [
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Akash Pullippara",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Hasmel Memattupara",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sadique TSRA",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sahal Munna",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sajid KMP",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Vishnu Badariyyanagar",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shanoof Cherur",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-08",
+   "blue": 0,
+   "red": 6,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Anas A C",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Majeed Pottammalmad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Mukthar Edakkaparambu",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Vishnu Badariyyanagar",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shanoof Cherur",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-09",
+   "blue": 6,
+   "red": 0,
+   "players": [
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Jinoop Eranippadi",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nadeem Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Salim Memattupara",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shifarath Kukku",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sinan Ellathumad",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Vishnu Badariyyanagar",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shanoof Cherur",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-10",
+   "blue": 0,
+   "red": 3,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Bappu KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Jinoop Eranippadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Mukthar Edakkaparambu",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sadique TSRA",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sahal Munna",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-11",
+   "blue": 0,
+   "red": 0,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "TIE",
+     "mom": true
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Akash Pullippara",
+     "time": "HT",
+     "result": "TIE",
+     "mom": true
+    },
+    {
+     "name": "Anas A C",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Bappu KMP",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Majeed Pottammalmad",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Nadeem Ellathumad",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Salman Pottammalmad",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Shamil Manuppa",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Vishnu Badariyyanagar",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Zinan Mathamkulam",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-12",
+   "blue": 0,
+   "red": 1,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Hasmel Memattupara",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Irshadali Palamthodu",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Ismail Memattupara",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nadeem Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Vyshakh Pullippara",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Zaboor PP",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-13",
+   "blue": 0,
+   "red": 3,
+   "players": [
+    {
+     "name": "Abid KMP",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Anas A C",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Bappu KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Faris KMP",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Joshi Mash KMP",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sadique TSRA",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sajid KMP",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sinan Ellathumad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Vishnu Badariyyanagar",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Zaboor PP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sebil Nadukkara",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-14",
+   "blue": 0,
+   "red": 4,
+   "players": [
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Afsal Cherur",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Ajnas Mathamkulam",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Anas A C",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Faris KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Fazil",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nadeem Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sadique TSRA",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Salim Memattupara",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shanoof Cherur",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Zaboor PP",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Hussain Cherur",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    }
+   ]
+  },
+  {
+   "date": "2026-09-15",
+   "blue": 0,
+   "red": 7,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Abid KMP",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Anas A C",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Bappu KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Faris KMP",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Majeed Pottammalmad",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Mukthar Edakkaparambu",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sajid KMP",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sinan Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Vishnu Badariyyanagar",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-16",
+   "blue": 0,
+   "red": 5,
+   "players": [
+    {
+     "name": "Abid KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Anas A C",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Majeed Pottammalmad",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Midlaj Karuvankall",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nadeem Ellathumad",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Yasil Kakkathadam",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Zinan Mathamkulam",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shanoof Cherur",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Hussain Cherur",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-18",
+   "blue": 0,
+   "red": 4,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Abid KMP",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Anas A C",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Bappu KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Faris KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Joshi Mash KMP",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nisar PT",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nizar TSRA",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Raziq A C",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sajid KMP",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sinan Ellathumad",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sebil Nadukkara",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-19",
+   "blue": 0,
+   "red": 6,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Abid KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Anas A C",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Faris KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Fazil",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Majeed Pottammalmad",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nadeem Ellathumad",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sadique TSRA",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sinan Ellathumad",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Zinan Mathamkulam",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-20",
+   "blue": 0,
+   "red": 4,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Fazil",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Rashif Memattupara",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sahal Munna",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Sajid KMP",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sinan Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Vishnu Badariyyanagar",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Zinan Mathamkulam",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-21",
+   "blue": 1,
+   "red": 0,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Anas A C",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Bappu KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Hasmel Memattupara",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Ijas Memattupara",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Rashif Memattupara",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shamil Manuppa",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-22",
+   "blue": 0,
+   "red": 5,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Abid KMP",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Akash Pullippara",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Fazil",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Joshi Mash KMP",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nadeem Ellathumad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Nizar TSRA",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Zinan Mathamkulam",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-23",
+   "blue": 0,
+   "red": 0,
+   "players": [
+    {
+     "name": "Abid KMP",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "TIE",
+     "mom": true
+    },
+    {
+     "name": "Anas A C",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Jinoop Eranippadi",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Majeed Pottammalmad",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Nadeem Ellathumad",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Sadique TSRA",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "TIE",
+     "mom": true
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-24",
+   "blue": 4,
+   "red": 0,
+   "players": [
+    {
+     "name": "Abid KMP",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Akash Pullippara",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Anas A C",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Bappu KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Joshi Mash KMP",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Majeed Pottammalmad",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nihal KMP",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Raziq A C",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sahal Munna",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-25",
+   "blue": 0,
+   "red": 0,
+   "players": [
+    {
+     "name": "Abid KMP",
+     "time": "FT",
+     "result": "TIE",
+     "mom": true
+    },
+    {
+     "name": "Adnan Ellathumad",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Appoos Memettupara",
+     "time": "FT",
+     "result": "TIE",
+     "mom": true
+    },
+    {
+     "name": "Faseeh KMP",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Midlaj Karuvankall",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Nadeem Ellathumad",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Rashif Memattupara",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Renjith Eranippadi",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Salman Pottammalmad",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "TIE",
+     "mom": false
+    },
+    {
+     "name": "Sanaf Palathingal",
+     "time": "HT",
+     "result": "TIE",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-27",
+   "blue": 0,
+   "red": 7,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Abid KMP",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Anas A C",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Ashiq Kambran",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Faris KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Hasmel Memattupara",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sadique TSRA",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Sajid KMP",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Salman Memattupara",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shabab Theendekad",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Zinan Mathamkulam",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Sebil Nadukkara",
+     "time": "HT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  },
+  {
+   "date": "2026-09-29",
+   "blue": 8,
+   "red": 0,
+   "players": [
+    {
+     "name": "Abid Kkpadi",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Abid KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Akash Pullippara",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Faris KMP",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Haris KMP",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Majeed Pottammalmad",
+     "time": "FT",
+     "result": "WON",
+     "mom": true
+    },
+    {
+     "name": "Naseef Mangadan",
+     "time": "HT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PM",
+     "time": "FT (GK)",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Nisar PT",
+     "time": "FT",
+     "result": "WON",
+     "mom": false
+    },
+    {
+     "name": "Salman Memattupara",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukath PK Kkpadi",
+     "time": "FT (GK)",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shoukathka KMP",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    },
+    {
+     "name": "Shanoof Cherur",
+     "time": "FT",
+     "result": "LOS",
+     "mom": false
+    }
+   ]
+  }
+ ]
+}
