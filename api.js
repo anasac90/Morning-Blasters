@@ -1,0 +1,43 @@
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+
+export const live = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+let client;
+export async function sb() {
+  if (!client) {
+    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");
+    client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+  return client;
+}
+
+const toDay = (m) => {
+  const draw = m.blue_score === m.red_score;
+  return {
+    id: m.id, date: m.date, blue: m.blue_score, red: m.red_score,
+    players: m.match_players.map((r) => ({
+      name: r.players.name, playerId: r.player_id, photo: r.players.photo_url,
+      team: r.team, time: r.time, gk: r.is_gk, mom: r.mom,
+      result: draw ? "TIE" : (r.team === "blue") === (m.blue_score > m.red_score) ? "WON" : "LOS",
+    })),
+  };
+};
+
+export async function getMonths() {
+  if (!live) return (await (await fetch("data/months.json")).json()).sort().reverse();
+  const c = await sb();
+  const { data, error } = await c.from("matches").select("date").order("date", { ascending: false });
+  if (error) throw error;
+  return [...new Set(data.map((r) => r.date.slice(0, 7)))];
+}
+
+export async function getMonth(m) {
+  if (!live) return (await fetch(`data/${m}.json`)).json();
+  const c = await sb();
+  const [y, mo] = m.split("-").map(Number);
+  const next = mo === 12 ? `${y + 1}-01-01` : `${y}-${String(mo + 1).padStart(2, "0")}-01`;
+  const { data, error } = await c.from("matches")
+    .select("id,date,blue_score,red_score,match_players(player_id,team,time,is_gk,mom,players(name,photo_url))")
+    .gte("date", `${m}-01`).lt("date", next).order("date");
+  if (error) throw error;
+  return { month: m, days: data.map(toDay) };
+}

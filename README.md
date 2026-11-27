@@ -1,26 +1,24 @@
 # Morning Blasters website
 
-Free static site (plain JavaScript, no build step) – hosted on GitHub Pages.
+Static site on GitHub Pages + free Supabase backend (login, database, profile photos).
+Until `config.js` is filled in, the site runs in read-only mode from `data/*.json`.
 
-## Publish (one time)
-1. Create a GitHub repo (e.g. `morning-blasters`), upload all these files to it.
-2. Repo → Settings → Pages → Source: "Deploy from a branch" → `main` / `(root)` → Save.
-3. Site appears at `https://<your-username>.github.io/morning-blasters/`.
+## One-time Supabase setup
+1. supabase.com → sign up (free) → New project (pick a region near you, save the DB password).
+2. SQL Editor → New query → paste `supabase/schema.sql` → Run.
+3. Authentication → Users → Add user → your email + password (tick "Auto confirm").
+4. SQL Editor → run:  `insert into admins (user_id) select id from auth.users where email = 'YOUR_EMAIL';`
+5. Project Settings → API → copy **Project URL** and **anon public key** into `config.js`. Push to GitHub.
+6. Open `admin.html` on your site → log in → **Import history** (loads Jan–Nov 2026 from `data/`).
 
-## Update results (every month / week)
-```
-pip install openpyxl
-python scripts/convert.py "December_2026.xlsm"
-git add . && git commit -m "December data" && git push
-```
-Ratings are calculated in the browser (`stats.js`) with the same formula as your Excel sheet.
-Payments and balances are never exported.
+## Daily use (admin.html)
+- **Daily match:** pick the date, enter scores, set each player's team / FT-HT / GK / MOM → Save.
+  Then **Preview lineup** and **Share lineup** (on a phone this opens the share sheet → WhatsApp).
+- **Players:** add players, rename, set inactive, upload profile photos.
+- Public site: tap any player's name → **Share as image**.
 
-## Photos (Google Drive)
-1. Upload photo → Share → "Anyone with the link: Viewer".
-2. Copy the ID from the link (`drive.google.com/file/d/<ID>/view`).
-3. Add `{ "driveId": "<ID>", "caption": "...", "date": "YYYY-MM-DD" }` to `data/photos.json`.
-
-## Excel layout the converter expects
-Players from row 15 (name in column E); day blocks of 6 columns starting at L; date in row 12;
-blue/red score in row 13; Full/Half time + Status columns; green Status cell = Man of the Match.
+## Notes
+- Only admins listed in the `admins` table can change data (enforced by database rules, not by the page).
+- Free Supabase projects pause after a week with no activity; daily use keeps it awake.
+- Old workflow (`scripts/convert.py`, `update.bat`) is only for converting Excel files to `data/*.json`.
+- Rating formula lives in `stats.js` (Performance 5 + Attendance 3.5 + MOM 1.5 − Losses 1).
