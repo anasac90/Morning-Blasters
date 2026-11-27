@@ -1,0 +1,9 @@
+{
+  "name": "morning-blasters-sync",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "exceljs": "^3.4.0"
+  }
+}

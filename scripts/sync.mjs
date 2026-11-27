@@ -1,0 +1,90 @@
+// Sync monthly Excel sheets into Supabase.
+// Usage (from the project folder):
+//   node --env-file=scripts/.env scripts/sync.mjs "C:\path\November_2026.xlsm" [more files]
+//   add --dry to only print what would be written.
+// Needs Node 20.6+ and:  cd scripts && npm install
+import ExcelJS from "exceljs";
+import { createClient } from "@supabase/supabase-js";
+
+const args = process.argv.slice(2);
+const dry = args.includes("--dry");
+const files = args.filter((a) => !a.startsWith("--"));
+const { SUPABASE_URL, SUPABASE_ANON_KEY, SYNC_EMAIL, SYNC_PASSWORD } = process.env;
+if (!files.length) { console.log("Give at least one Excel file."); process.exit(1); }
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SYNC_EMAIL || !SYNC_PASSWORD) { console.log("Missing values in scripts/.env"); process.exit(1); }
+
+const MOM_FILL = "FF00B050", HEADER_ROW = 12, SCORE_ROW = 13, FIRST_PLAYER_ROW = 15, FIRST_DAY_COL = 12, BLOCK = 6;
+
+// Plain value of a cell (handles formulas, rich text, dates)
+function val(cell) {
+  const v = cell.value;
+  if (v && typeof v === "object" && !(v instanceof Date)) {
+    if ("result" in v) return v.result;
+    if ("richText" in v) return v.richText.map((t) => t.text).join("");
+  }
+  return v;
+}
+
+async function readDays(path) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(path);
+  const ws = wb.worksheets[0];
+  const days = [];
+  for (let c = FIRST_DAY_COL; c <= ws.columnCount; c += BLOCK) {
+    const d = val(ws.getCell(HEADER_ROW, c));
+    if (!(d instanceof Date)) continue;
+    const blue = Number(val(ws.getCell(SCORE_ROW, c + 2))) || 0;
+    const red = Number(val(ws.getCell(SCORE_ROW, c + 4))) || 0;
+    const players = [];
+    for (let r = FIRST_PLAYER_ROW; val(ws.getCell(r, 5)); r++) {
+      const name = String(val(ws.getCell(r, 5))).trim();
+      const time = val(ws.getCell(r, c + 2));
+      const st = ws.getCell(r, c + 3);
+      const result = val(st);
+      if (time && time !== "NA" && ["WON", "LOS", "TIE", "NR"].includes(result)) {
+        const argb = st.fill?.type === "pattern" ? st.fill.fgColor?.argb : null;
+        players.push({ name, time: String(time), result, mom: argb === MOM_FILL });
+      }
+    }
+    if (players.length) days.push({ date: d.toISOString().slice(0, 10), blue, red, players });
+  }
+  return days;
+}
+
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const fail = (what, error) => { console.error(`✖ ${what}: ${error.message}`); process.exit(1); };
+
+if (!dry) {
+  const { error } = await sb.auth.signInWithPassword({ email: SYNC_EMAIL, password: SYNC_PASSWORD });
+  if (error) fail("Login", error);
+  const { data: ok } = await sb.rpc("is_admin");
+  if (!ok) fail("Login", new Error("this account is not an admin"));
+}
+
+for (const file of files.filter((f) => !f.startsWith("--"))) {
+  const days = await readDays(file);
+  const entries = days.reduce((n, d) => n + d.players.length, 0);
+  console.log(`${file}: ${days.length} days, ${entries} player entries`);
+  if (dry) { days.slice(-3).forEach((d) => console.log("  ", d.date, `${d.blue}:${d.red}`, d.players.length, "players")); continue; }
+
+  const names = [...new Set(days.flatMap((d) => d.players.map((p) => p.name)))];
+  let r = await sb.from("players").upsert(names.map((name) => ({ name })), { onConflict: "name", ignoreDuplicates: true });
+  if (r.error) fail("players", r.error);
+  const { data: pl, error: e1 } = await sb.from("players").select("id,name").in("name", names);
+  if (e1) fail("players", e1);
+  const id = Object.fromEntries(pl.map((p) => [p.name, p.id]));
+
+  r = await sb.from("matches").upsert(days.map((d) => ({ date: d.date, blue_score: d.blue, red_score: d.red })), { onConflict: "date" }).select("id,date");
+  if (r.error) fail("matches", r.error);
+  const mid = Object.fromEntries(r.data.map((x) => [x.date, x.id]));
+
+  const del = await sb.from("match_players").delete().in("match_id", r.data.map((x) => x.id));
+  if (del.error) fail("clear old rows", del.error);
+  const rows = days.flatMap((d) => d.players.map((p, i) => {
+    const draw = d.blue === d.red, blue = draw ? i % 2 === 0 : (p.result === "WON") === (d.blue > d.red);
+    return { match_id: mid[d.date], player_id: id[p.name], team: blue ? "blue" : "red", time: /^HT/.test(p.time) ? "HT" : "FT", is_gk: /GK/.test(p.time), mom: p.mom };
+  }));
+  const ins = await sb.from("match_players").insert(rows);
+  if (ins.error) fail("entries", ins.error);
+  console.log(`  ✔ synced ${days.length} days`);
+}
