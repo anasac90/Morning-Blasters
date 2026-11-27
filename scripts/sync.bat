@@ -1,5 +1,5 @@
 @echo off
-rem Drag a monthly Excel file onto this file, or run:  sync.bat "C:\path\November_2026.xlsm"
 cd /d "%~dp0.."
-node --env-file=scripts\.env scripts\sync.mjs %*
+set "EXCEL=C:\Users\anasa\Documents\Morning Blasters\Daily Play\November 2026.xlsm"
+node --env-file=scripts\.env scripts\sync.mjs "%EXCEL%"
 pause
