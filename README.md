@@ -11,10 +11,20 @@ Until `config.js` is filled in, the site runs in read-only mode from `data/*.jso
 5. Project Settings → API → copy **Project URL** and **anon public key** into `config.js`. Push to GitHub.
 6. Open `admin.html` on your site → log in → **Import history** (loads Jan–Nov 2026 from `data/`).
 
+## Updating an existing project (v2: nicknames, positions, fund)
+1. Supabase → SQL Editor → run `supabase/migration-2.sql` once.
+2. Copy the new files over your project (keep your own `config.js` and `scripts/.env`), then `git add . && git commit && git push`.
+3. Run the Excel sync again (`scripts/sync.bat`) – it now also loads the fund balances.
+
 ## Daily use (admin.html)
 - **Daily match:** pick the date, enter scores, set each player's team / FT-HT / GK / MOM → Save.
   Then **Preview lineup** and **Share lineup** (on a phone this opens the share sheet → WhatsApp).
-- **Players:** add players, rename, set inactive, upload profile photos.
+- Per player in a match: Team, FT/HT, Starting or SUB, Position (GK, LWB, CB, RWB, LF, RF), MOM.
+  Positions are remembered for the next match and can always be changed.
+- **Players:** add, rename, nickname (shown on the lineup, defaults to the full name), default position,
+  upload / delete profile photo, set inactive.
+- **Fund:** public tab shows who is pending and who paid extra, sorted by amount. Filled by the Excel sync
+  (balance on the last played day; negative = pending). Admin → Fund can correct a balance by hand.
 - Public site: tap any player's name → **Share as image**.
 
 ## Notes

@@ -15,8 +15,8 @@ const toDay = (m) => {
   return {
     id: m.id, date: m.date, blue: m.blue_score, red: m.red_score,
     players: m.match_players.map((r) => ({
-      name: r.players.name, playerId: r.player_id, photo: r.players.photo_url,
-      team: r.team, time: r.time, gk: r.is_gk, mom: r.mom,
+      name: r.players.name, nick: r.players.nickname || r.players.name, playerId: r.player_id, photo: r.players.photo_url,
+      team: r.team, time: r.time, gk: r.is_gk || r.position === "GK", position: r.position, sub: r.is_sub, mom: r.mom,
       result: draw ? "TIE" : (r.team === "blue") === (m.blue_score > m.red_score) ? "WON" : "LOS",
     })),
   };
@@ -36,8 +36,18 @@ export async function getMonth(m) {
   const [y, mo] = m.split("-").map(Number);
   const next = mo === 12 ? `${y + 1}-01-01` : `${y}-${String(mo + 1).padStart(2, "0")}-01`;
   const { data, error } = await c.from("matches")
-    .select("id,date,blue_score,red_score,match_players(player_id,team,time,is_gk,mom,players(name,photo_url))")
+    .select("id,date,blue_score,red_score,match_players(player_id,team,time,is_gk,mom,position,is_sub,players(name,nickname,photo_url))")
     .gte("date", `${m}-01`).lt("date", next).order("date");
   if (error) throw error;
   return { month: m, days: data.map(toDay) };
+}
+
+// Fund: balance < 0 = pending to pay, balance > 0 = paid extra
+export async function getFund() {
+  if (!live) { try { return await (await fetch("data/fund.json")).json(); } catch { return null; } }
+  const c = await sb();
+  const { data, error } = await c.from("fund").select("balance,as_of,players(name,photo_url)").neq("balance", 0);
+  if (error) throw error;
+  const asOf = data.map((r) => r.as_of).filter(Boolean).sort().pop() ?? null;
+  return { asOf, items: data.map((r) => ({ name: r.players.name, photo: r.players.photo_url, balance: Number(r.balance) })) };
 }

@@ -1,4 +1,4 @@
-import { getMonths, getMonth } from "./api.js";
+import { getMonths, getMonth, getFund } from "./api.js";
 import { computeMonth, byRating, byPlayed } from "./stats.js";
 import { drawLineup, drawPlayerCard, shareCanvas, splitTeams } from "./share.js";
 
@@ -64,6 +64,22 @@ async function gallery() {
     <img loading="lazy" src="https://drive.google.com/thumbnail?id=${esc(p.driveId)}&sz=w600" alt="${esc(p.caption)}"></a><figcaption class="muted">${esc(p.caption)}</figcaption></figure>`).join("")}</div>`;
 }
 
+async function fund() {
+  let f; try { f = await getFund(); } catch (e) { return `<div class="card muted">Could not load fund details: ${esc(e.message)}</div>`; }
+  if (!f || !f.items.length) return `<div class="card muted">No fund details yet.</div>`;
+  const pending = f.items.filter((x) => x.balance < 0).sort((x, y) => x.balance - y.balance);
+  const extra = f.items.filter((x) => x.balance > 0).sort((x, y) => y.balance - x.balance);
+  f.items.forEach((x) => x.photo && !photos[x.name] && (photos[x.name] = x.photo));
+  const sum = (l) => Math.abs(l.reduce((t, x) => t + x.balance, 0));
+  const rs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
+  const rows = (l, cls) => l.map((x) => `<div class="row">${avatar(x.name)} ${plink(x.name)}<span class="val ${cls}">${rs(x.balance)}</span></div>`).join("") || "<p class='muted'>Nobody</p>";
+  return `<div class="podium" style="grid-template-columns:1fr 1fr"><div class="card"><div class="muted">Pending to pay</div><b class="red">${rs(sum(pending))}</b><span class="muted">${pending.length} players</span></div>
+    <div class="card"><div class="muted">Paid extra / advance</div><b style="color:var(--green)">${rs(sum(extra))}</b><span class="muted">${extra.length} players</span></div></div>
+    <div class="card lead"><h3>⏳ Pending to pay</h3>${rows(pending, "red")}</div>
+    <div class="card lead"><h3>💰 Paid extra</h3>${rows(extra, "")}</div>
+    ${f.asOf ? `<p class="muted" style="text-align:center">Balances as of ${dayName(f.asOf)}</p>` : ""}`;
+}
+
 function openPlayer(name) {
   const { players } = computeMonth(data);
   const p = players.find((x) => x.name === name); if (!p) return;
@@ -80,13 +96,13 @@ function openPlayer(name) {
 
 async function render() {
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
-  view.innerHTML = tab === "gallery" ? await gallery() : { ratings, leaders, matches }[tab]();
+  view.innerHTML = await ({ ratings, leaders, matches, gallery, fund }[tab])();
 }
 
 view.addEventListener("click", async (e) => {
   const pl = e.target.closest("[data-player]"); if (pl) return openPlayer(pl.dataset.player);
   const lu = e.target.closest("[data-lineup]");
-  if (lu) { const day = data.days.find((d) => d.date === lu.dataset.lineup); shareCanvas(drawLineup(day), `lineup-${day.date}.png`); }
+  if (lu) { const day = data.days.find((d) => d.date === lu.dataset.lineup); shareCanvas(await drawLineup(day), `lineup-${day.date}.png`); }
 });
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(); }));
 $("#month").onchange = (e) => load(e.target.value);
