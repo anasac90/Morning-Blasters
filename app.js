@@ -114,12 +114,12 @@ function leaders() {
       key: (p) => n(p.mom),
       val: (p) => `${n(p.mom)} MOM`,
     },
-    {
-      icon: "✅", title: "Most Wins", sub: "Total victories", accent: "#3b82f6",
-      list: players.filter((p) => p.won > 0).sort((a, b) => b.won - a.won || b.played - a.played),
-      key: (p) => n(p.won),
-      val: (p) => `${n(p.won)} wins`,
-    },
+    // {
+    //   icon: "✅", title: "Most Wins", sub: "Total victories", accent: "#3b82f6",
+    //   list: players.filter((p) => p.won > 0).sort((a, b) => b.won - a.won || b.played - a.played),
+    //   key: (p) => n(p.won),
+    //   val: (p) => `${n(p.won)} wins`,
+    // },
     {
       icon: "📈", title: "Best Win Rate", sub: `Min ${n(minPlay)} days`, accent: "#8b5cf6",
       list: players.filter((p) => p.eligible).sort((a, b) => b.won / b.played - a.won / a.played || b.played - a.played),
