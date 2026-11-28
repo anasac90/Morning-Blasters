@@ -21,7 +21,7 @@ create table match_players (
   time text not null default 'FT' check (time in ('FT','HT','PART')),
   is_gk boolean not null default false,
   mom boolean not null default false,
-  unique (match_id, player_id)
+  unique (match_id, player_id, team)
 );
 create table admins (user_id uuid primary key references auth.users(id) on delete cascade);
 

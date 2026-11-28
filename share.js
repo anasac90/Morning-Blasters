@@ -77,9 +77,9 @@ function badge(g, text, x, y, color) {
   g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "800 17px system-ui, Arial"; g.fillText(text, x, y + 6);
 }
 
-function star(g, x, y) {
-  g.fillStyle = "#ffd000"; g.beginPath(); g.arc(x, y, 19, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#4a3500"; g.textAlign = "center"; g.font = "800 24px system-ui, Arial"; g.fillText("★", x, y + 8);
+function star(g, x, y, r = 19) {
+  g.fillStyle = "#ffd000"; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#4a3500"; g.textAlign = "center"; g.font = `800 ${r * 1.26}px system-ui, Arial`; g.fillText("★", x, y + r * 0.42);
 }
 
 function drawPitch(g, top, bottom) {
@@ -146,6 +146,7 @@ export async function drawLineup(day) {
       subs.forEach((p, i) => {
         const x = x0 + 52 + i * 118, y = PB + 108;
         drawAvatar(g, imgs.get(p), nameOf(p), x, y, 30, t.main, t.dark);
+        if (p.mom) star(g, x + 26, y - 26, 14);
         g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "600 18px system-ui, Arial"; g.fillText(nameOf(p), x, y + 56, 108);
       });
     }

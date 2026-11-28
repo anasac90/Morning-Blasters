@@ -15,7 +15,8 @@ Until `config.js` is filled in, the site runs in read-only mode from `data/*.jso
 1. Supabase → SQL Editor → run `supabase/migration-2.sql` once.
 2. Copy the new files over your project (keep your own `config.js` and `scripts/.env`), then `git add . && git commit && git push`.
 3. Run `supabase/migration-3.sql` once (adds the "Short play" time option).
-4. Run the Excel sync again (`scripts/sync.bat`) – it now also loads the fund balances.
+4. Run `supabase/migration-4.sql` once (lets one player appear on both teams in a match).
+5. Run the Excel sync again (`scripts/sync.bat`) – it now also loads the fund balances.
 
 ## Daily use (admin.html)
 - **Daily match:** pick the date, then add only the players who played (type a name → Add; unknown names can be created on the spot), enter scores, set each player's team / FT-HT / GK / MOM → Save.

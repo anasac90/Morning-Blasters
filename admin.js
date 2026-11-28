@@ -99,122 +99,150 @@ function resize(file, max) {
 }
 
 /* ---------- Daily match ---------- */
-let sel = {}; // playerId -> {team,time,pos,sub,mom}  (only players who are in THIS match)
-const blank = (p, team) => ({ team, time: "FT", pos: p?.position || "", sub: false, mom: false });
+let sel = [];   // rows of THIS match: {uid,id,team,time,pos,sub,mom}. A player may appear once per team.
+let uid = 0;
+const blank = (p, team) => ({ uid: ++uid, id: p.id, team, time: "FT", pos: p?.position || "", sub: false, mom: false });
 const nm = (p) => p.nickname || p.name;
 const pById = (id) => players.find((x) => x.id === id);
+const inTeam = (id, team) => sel.some((r) => r.id === id && r.team === team);
 const say = (t) => ($("#msg").textContent = t);
+const byName = (a, b) => a.name.localeCompare(b.name);
 
 function matchPane() {
   $("#pane").innerHTML = `<div class="card"><div class="rowf">
       <input type="date" id="dt" value="${today()}"><button class="btn alt" id="ld">Load this date</button>
       <label class="blue">Blue <input type="number" id="bs" min="0" value="0" style="width:70px"></label>
       <label class="red">Red <input type="number" id="rs" min="0" value="0" style="width:70px"></label></div>
-      <div class="rowf"><b>Add player:</b>
-        <input type="text" id="addp" list="plist" placeholder="Type a name…" autocomplete="off"><datalist id="plist"></datalist>
+      <div id="addbox"><div class="rowf"><b>Add player:</b>
         <select id="addt"><option value="blue">to Blue</option><option value="red">to Red</option></select>
-        <button class="btn" id="addb">Add</button></div>
+        <input type="text" id="addp" placeholder="Search or pick a player…" autocomplete="off" style="min-width:220px">
+        <button class="btn alt" id="addb">Add</button></div>
+        <div id="res" class="card" style="display:none;max-height:260px;overflow:auto;padding:6px"></div></div>
       <div class="scroll"><table id="pt"></table></div>
       <div id="sum" style="margin:10px 0"></div>
-      <p class="muted">Time: FT = 45+ min · HT = 15+ min · Short = played less than 15 min (e.g. injury) – shown in the lineup but not counted as played and not charged. Goalkeepers play free. Positions you set are remembered for next time.</p>
+      <p class="muted">Time: FT = 45+ min · HT = 15+ min · Short = played less than 15 min (e.g. injury) – shown in the lineup but not counted as played and not charged. Goalkeepers play free. A player can be added to both teams (e.g. switching sides after an injury); he pays at most the FT fee. Positions you set are remembered for next time.</p>
       <div class="rowf"><button class="btn" id="save">Save match</button><button class="btn alt" id="prev">Preview lineup</button><button class="btn alt" id="shr">Share lineup (WhatsApp)</button></div><div id="msg" class="muted"></div>
       <div id="cv"></div></div>`;
-  sel = {}; drawTable();
-  $("#ld").onclick = loadDay; $("#save").onclick = save; $("#addb").onclick = addPlayer;
-  $("#addp").onkeydown = (e) => e.key === "Enter" && addPlayer();
+  sel = []; drawTable();
+  $("#ld").onclick = loadDay; $("#save").onclick = save;
+  $("#addp").onfocus = renderRes; $("#addp").oninput = renderRes; $("#addt").onchange = renderRes;
+  $("#addb").onclick = addFromInput;
+  $("#addp").onkeydown = (e) => { if (e.key === "Enter") addFromInput(); if (e.key === "Escape") $("#res").style.display = "none"; };
+  $("#res").onclick = (e) => {
+    const it = e.target.closest(".pick"); if (!it || it.classList.contains("off")) return;
+    if (it.dataset.new) return createAndAdd($("#addp").value.trim());
+    addRow(pById(it.dataset.pid), $("#addt").value);
+  };
+  document.onclick = (e) => { const r = $("#res"); if (r && !e.composedPath().some((el) => el.id === "addbox")) r.style.display = "none"; };
   $("#prev").onclick = preview;
   $("#shr").onclick = async () => { const d = dayObj(); if (d) shareCanvas(await drawLineup(d), `lineup-${d.date}.png`); };
 }
 
-async function addPlayer() {
-  const q = $("#addp").value.trim(); if (!q) return;
-  const lq = q.toLowerCase(), has = (x) => x.name.toLowerCase().includes(lq) || (x.nickname || "").toLowerCase().includes(lq);
-  let p = players.find((x) => x.name.toLowerCase() === lq) || players.find((x) => (x.nickname || "").toLowerCase() === lq);
-  if (!p) {
-    const m = players.filter(has);
-    if (m.length === 1) p = m[0];
-    else if (m.length > 1) return say(`More than one player matches "${q}" – pick one from the list.`);
-  }
-  if (!p) {
-    if (!confirm(`No player called "${q}". Create a new player?`)) return;
-    const { data, error } = await c.from("players").insert({ name: q, nickname: q }).select().single();
-    if (error) return say(error.message);
-    await loadPlayers(); if (!pById(data.id)) players.push(data); p = pById(data.id);
-  }
-  if (sel[p.id]) return say(`${nm(p)} is already in this match.`);
-  sel[p.id] = blank(p, $("#addt").value);
-  $("#addp").value = ""; say(""); drawTable(); $("#addp").focus();
+function renderRes() {
+  const raw = $("#addp").value.trim(), q = raw.toLowerCase(), team = $("#addt").value, other = team === "blue" ? "red" : "blue";
+  const list = [...players].sort(byName).filter((p) => !q || p.name.toLowerCase().includes(q) || (p.nickname || "").toLowerCase().includes(q));
+  $("#res").innerHTML = list.map((p) => {
+    const here = inTeam(p.id, team), there = inTeam(p.id, other);
+    const note = here ? `✓ already in ${team}` : there ? `in ${other} – add to ${team} too` : p.active ? "" : "inactive";
+    return `<div class="pick ${here ? "off" : ""}" data-pid="${p.id}"><span>${esc(nm(p))}${p.nickname && p.nickname !== p.name ? ` <span class="muted">${esc(p.name)}</span>` : ""}</span><span class="muted">${note}</span></div>`;
+  }).join("") + (raw && !list.some((p) => p.name.toLowerCase() === q) ? `<div class="pick" data-new="1">+ Create new player “${esc(raw)}”</div>` : "");
+  $("#res").style.display = "block";
+}
+
+function addRow(p, team) {
+  if (!p) return;
+  if (inTeam(p.id, team)) return say(`${nm(p)} is already in ${team}.`);
+  sel.push(blank(p, team)); say(""); $("#addp").value = ""; drawTable(); renderRes(); $("#addp").focus();
+}
+async function createAndAdd(name) {
+  if (!name) return;
+  const { data, error } = await c.from("players").insert({ name, nickname: name }).select().single();
+  if (error) return say(error.message);
+  await loadPlayers(); if (!pById(data.id)) players.push(data);
+  addRow(pById(data.id), $("#addt").value);
+}
+async function addFromInput() {
+  const raw = $("#addp").value.trim(); if (!raw) return renderRes();
+  const q = raw.toLowerCase(), team = $("#addt").value;
+  const m = players.filter((p) => p.name.toLowerCase().includes(q) || (p.nickname || "").toLowerCase().includes(q));
+  const exact = m.find((p) => p.name.toLowerCase() === q || (p.nickname || "").toLowerCase() === q);
+  const free = m.filter((p) => !inTeam(p.id, team));
+  if (exact) return addRow(exact, team);
+  if (free.length === 1) return addRow(free[0], team);
+  if (m.length > 1) return say(`More than one player matches "${raw}" – pick one from the list.`);
+  if (m.length === 0 && confirm(`No player called "${raw}". Create a new player?`)) return createAndAdd(raw);
 }
 
 function drawTable() {
-  const ids = Object.keys(sel).filter(pById).sort((a, b) => sel[a].team.localeCompare(sel[b].team) || nm(pById(a)).localeCompare(nm(pById(b))));
-  $("#plist").innerHTML = [...players].sort((a, b) => a.name.localeCompare(b.name)).filter((p) => !sel[p.id])
-    .map((p) => `<option value="${esc(p.name)}"${p.nickname && p.nickname !== p.name ? ` label="${esc(p.nickname)}"` : ""}></option>`).join("");
-  $("#pt").innerHTML = ids.length
-    ? `<tr><th>Player</th><th>Team</th><th>Time</th><th>Role</th><th>Position</th><th>MOM</th><th>Fee</th><th></th></tr>` + ids.map((id) => {
-      const s = sel[id], p = pById(id), fee = feeFor(s.time, s.pos);
-      return `<tr data-id="${id}"><td class="${s.team}">${esc(nm(p))}</td>
+  const rows = sel.filter((r) => pById(r.id)).sort((a, b) => a.team.localeCompare(b.team) || nm(pById(a.id)).localeCompare(nm(pById(b.id))));
+  $("#pt").innerHTML = rows.length
+    ? `<tr><th>Player</th><th>Team</th><th>Time</th><th>Role</th><th>Position</th><th>MOM</th><th>Fee</th><th></th></tr>` + rows.map((s) => {
+      const p = pById(s.id), fee = feeFor(s.time, s.pos);
+      return `<tr data-u="${s.uid}"><td class="${s.team}">${esc(nm(p))}</td>
         <td><select data-k="team"><option value="blue" ${s.team === "blue" ? "selected" : ""}>Blue</option><option value="red" ${s.team === "red" ? "selected" : ""}>Red</option></select></td>
         <td><select data-k="time"><option value="FT" ${s.time === "FT" ? "selected" : ""}>FT (45+ min)</option><option value="HT" ${s.time === "HT" ? "selected" : ""}>HT (15+ min)</option><option value="PART" ${s.time === "PART" ? "selected" : ""}>Short (&lt;15 min)</option></select></td>
         <td><select data-k="sub"><option value="0">Starting</option><option value="1" ${s.sub ? "selected" : ""}>SUB</option></select></td>
         <td><select data-k="pos">${posOpts(s.pos)}</select></td>
         <td><input type="checkbox" data-k="mom" ${s.mom ? "checked" : ""}></td>
         <td>${s.pos === "GK" ? "free" : "₹" + fee}</td>
-        <td><a class="link" data-rm="${id}" title="Remove from match">✕</a></td></tr>`;
+        <td><a class="link" data-rm="${s.uid}" title="Remove from match">✕</a></td></tr>`;
     }).join("")
     : `<tr><td class="muted">No players in this match yet – add players above.</td></tr>`;
+  const row = (el) => sel.find((r) => r.uid === +el.closest("tr").dataset.u);
   document.querySelectorAll("#pt [data-k]").forEach((el) => (el.onchange = () => {
-    const id = el.closest("tr").dataset.id, s = sel[id], k = el.dataset.k;
+    const s = row(el), k = el.dataset.k;
+    if (k === "team" && inTeam(s.id, el.value)) { say(`${nm(pById(s.id))} is already in ${el.value}.`); return drawTable(); }
     s[k] = el.type === "checkbox" ? el.checked : k === "sub" ? el.value === "1" : el.value;
     if (k !== "mom" && k !== "sub") drawTable(); else summary();
   }));
-  document.querySelectorAll("#pt [data-rm]").forEach((a) => (a.onclick = () => { delete sel[a.dataset.rm]; drawTable(); }));
+  document.querySelectorAll("#pt [data-rm]").forEach((a) => (a.onclick = () => { sel = sel.filter((r) => r.uid !== +a.dataset.rm); drawTable(); }));
   summary();
 }
 
 function summary() {
-  const rows = Object.values(sel), n = (f) => rows.filter(f).length;
+  const n = (f) => sel.filter(f).length;
   const gk = n((s) => s.pos === "GK"), ft = n((s) => s.time === "FT" && s.pos !== "GK"), ht = n((s) => s.time === "HT" && s.pos !== "GK"), part = n((s) => s.time === "PART");
-  const got = rows.reduce((t, s) => t + feeFor(s.time, s.pos), 0), diff = got - GROUND_FEE;
-  $("#sum").innerHTML = `<b>${rows.length}</b> players · ${ft} FT × ₹${FEES.FT} + ${ht} HT × ₹${FEES.HT} (GK free: ${gk}${part ? `, short play: ${part}` : ""}) = <b>₹${got}</b> collected · ground fee ₹${GROUND_FEE} · ` +
+  const perPlayer = {}; sel.forEach((s) => (perPlayer[s.id] = (perPlayer[s.id] ?? 0) + feeFor(s.time, s.pos)));
+  const got = Object.values(perPlayer).reduce((t, f) => t + Math.min(f, FEES.FT), 0), diff = got - GROUND_FEE;
+  $("#sum").innerHTML = `<b>${Object.keys(perPlayer).length}</b> players (${ft} FT × ₹${FEES.FT}, ${ht} HT × ₹${FEES.HT}, ${gk} GK free${part ? `, ${part} short play` : ""}) = <b>₹${got}</b> collected · ground fee ₹${GROUND_FEE} · ` +
     (diff >= 0 ? `<b style="color:var(--green)">surplus ₹${diff}</b>` : `<b class="red">shortfall ₹${-diff}</b>`);
 }
 
 async function loadDay() {
   const date = $("#dt").value;
   const { data } = await c.from("matches").select("id,blue_score,red_score,match_players(player_id,team,time,mom,position,is_sub)").eq("date", date).maybeSingle();
-  sel = {}; if (!data) { $("#bs").value = 0; $("#rs").value = 0; say("No match on this date yet – add the players."); return drawTable(); }
+  sel = []; if (!data) { $("#bs").value = 0; $("#rs").value = 0; say("No match on this date yet – add the players."); return drawTable(); }
   $("#bs").value = data.blue_score; $("#rs").value = data.red_score;
-  data.match_players.forEach((r) => (sel[r.player_id] = { team: r.team, time: r.time, pos: r.position || "", sub: r.is_sub, mom: r.mom }));
+  sel = data.match_players.map((r) => ({ uid: ++uid, id: r.player_id, team: r.team, time: r.time, pos: r.position || "", sub: r.is_sub, mom: r.mom }));
   say("Loaded."); drawTable();
 }
 function check(rows) {
   for (const team of ["blue", "red"]) {
-    const st = rows.filter(([, s]) => s.team === team && !s.sub);
+    const st = rows.filter((s) => s.team === team && !s.sub);
     if (st.length > 6) return `${team}: more than 6 starting players – set some as SUB.`;
     const seen = new Set();
-    for (const [, s] of st) { if (s.pos) { if (seen.has(s.pos)) return `${team}: position ${s.pos} used twice.`; seen.add(s.pos); } }
+    for (const s of st) { if (s.pos) { if (seen.has(s.pos)) return `${team}: position ${s.pos} used twice.`; seen.add(s.pos); } }
   }
   return null;
 }
 async function save() {
-  const date = $("#dt").value, rows = Object.entries(sel);
+  const date = $("#dt").value, rows = sel;
   if (!date || !rows.length) return say("Pick a date and add at least one player.");
   const problem = check(rows); if (problem) return say("⚠ " + problem);
   const { data: m, error } = await c.from("matches").upsert({ date, blue_score: +$("#bs").value, red_score: +$("#rs").value }, { onConflict: "date" }).select().single();
   if (error) return say(error.message);
   const del = await c.from("match_players").delete().eq("match_id", m.id); if (del.error) return say(del.error.message);
-  const ins = await c.from("match_players").insert(rows.map(([player_id, s]) => ({ match_id: m.id, player_id, team: s.team, time: s.time, position: s.pos || null, is_sub: s.sub, is_gk: s.pos === "GK", mom: s.mom })));
-  if (ins.error) return say(ins.error.message.includes("time_check") ? "Run supabase/migration-3.sql in Supabase first (needed for 'Short' play)." : ins.error.message);
+  const ins = await c.from("match_players").insert(rows.map((s) => ({ match_id: m.id, player_id: s.id, team: s.team, time: s.time, position: s.pos || null, is_sub: s.sub, is_gk: s.pos === "GK", mom: s.mom })));
+  if (ins.error) return say(ins.error.message.includes("time_check") ? "Run supabase/migration-3.sql in Supabase first (needed for 'Short' play)." : ins.error.message.includes("duplicate key") ? "Run supabase/migration-4.sql in Supabase first (needed to put one player in both teams)." : ins.error.message);
   // remember each starter's position for next time
-  await Promise.all(rows.filter(([, s]) => s.pos && !s.sub).map(([id, s]) => c.from("players").update({ position: s.pos }).eq("id", id)));
+  await Promise.all(rows.filter((s) => s.pos && !s.sub).map((s) => c.from("players").update({ position: s.pos }).eq("id", s.id)));
   await loadPlayers();
   say(`Saved ${rows.length} players ✔`);
 }
 function dayObj() {
-  const rows = Object.entries(sel); if (!rows.length) { say("Add players first."); return null; }
+  const rows = sel; if (!rows.length) { say("Add players first."); return null; }
   return { date: $("#dt").value, blue: +$("#bs").value, red: +$("#rs").value,
-    players: rows.map(([id, s]) => { const p = pById(id); return { name: p.name, nick: nm(p), photo: p.photo_url, team: s.team, time: s.time, position: s.pos, sub: s.sub, gk: s.pos === "GK", mom: s.mom }; }) };
+    players: rows.map((s) => { const p = pById(s.id); return { name: p.name, nick: nm(p), photo: p.photo_url, team: s.team, time: s.time, position: s.pos, sub: s.sub, gk: s.pos === "GK", mom: s.mom }; }) };
 }
 async function preview() { const d = dayObj(); if (!d) return; $("#cv").replaceChildren(await drawLineup(d)); }
 
