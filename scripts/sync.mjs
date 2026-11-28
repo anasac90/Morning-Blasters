@@ -29,7 +29,8 @@ async function readDays(path) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(path);
   const ws = wb.worksheets[0];
-  const days = [];
+  const days = [], balances = {};
+  let lastCol = null;
   for (let c = FIRST_DAY_COL; c <= ws.columnCount; c += BLOCK) {
     const d = val(ws.getCell(HEADER_ROW, c));
     if (!(d instanceof Date)) continue;
@@ -46,9 +47,16 @@ async function readDays(path) {
         players.push({ name, time: String(time), result, mom: argb === MOM_FILL });
       }
     }
-    if (players.length) days.push({ date: d.toISOString().slice(0, 10), blue, red, players });
+    if (players.length) { days.push({ date: d.toISOString().slice(0, 10), blue, red, players }); lastCol = c; }
   }
-  return days;
+  // Fund: running balance of every player on the last played day (negative = pending, positive = paid extra)
+  if (lastCol) {
+    for (let r = FIRST_PLAYER_ROW; val(ws.getCell(r, 5)); r++) {
+      const b = val(ws.getCell(r, lastCol + 5));
+      if (typeof b === "number") balances[String(val(ws.getCell(r, 5))).trim()] = b;
+    }
+  }
+  return { days, balances, asOf: days.length ? days[days.length - 1].date : null };
 }
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -62,12 +70,18 @@ if (!dry) {
 }
 
 for (const file of files.filter((f) => !f.startsWith("--"))) {
-  const days = await readDays(file);
+  const { days, balances, asOf } = await readDays(file);
+  const owing = Object.values(balances).filter((b) => b < 0), extra = Object.values(balances).filter((b) => b > 0);
   const entries = days.reduce((n, d) => n + d.players.length, 0);
   console.log(`${file}: ${days.length} days, ${entries} player entries`);
-  if (dry) { days.slice(-3).forEach((d) => console.log("  ", d.date, `${d.blue}:${d.red}`, d.players.length, "players")); continue; }
+  if (dry) {
+    days.slice(-3).forEach((d) => console.log("  ", d.date, `${d.blue}:${d.red}`, d.players.length, "players"));
+    console.log(`   fund as of ${asOf}: ${owing.length} pending (₹${-owing.reduce((a, b) => a + b, 0)}), ${extra.length} paid extra (₹${extra.reduce((a, b) => a + b, 0)})`);
+    continue;
+  }
 
-  const names = [...new Set(days.flatMap((d) => d.players.map((p) => p.name)))];
+  const fundNames = Object.keys(balances).filter((n) => balances[n] !== 0);
+  const names = [...new Set([...days.flatMap((d) => d.players.map((p) => p.name)), ...fundNames])];
   let r = await sb.from("players").upsert(names.map((name) => ({ name })), { onConflict: "name", ignoreDuplicates: true });
   if (r.error) fail("players", r.error);
   const { data: pl, error: e1 } = await sb.from("players").select("id,name").in("name", names);
@@ -87,4 +101,12 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
   const ins = await sb.from("match_players").insert(rows);
   if (ins.error) fail("entries", ins.error);
   console.log(`  ✔ synced ${days.length} days`);
+
+  // Fund snapshot – only if this file is not older than what is already stored
+  const { data: latest } = await sb.from("fund").select("as_of").order("as_of", { ascending: false }).limit(1);
+  if (latest?.[0]?.as_of && latest[0].as_of > asOf) { console.log(`  (fund skipped: database already has newer balances from ${latest[0].as_of})`); continue; }
+  const fundRows = names.filter((n) => n in balances).map((n) => ({ player_id: id[n], balance: balances[n], as_of: asOf, updated_at: new Date().toISOString() }));
+  const f = await sb.from("fund").upsert(fundRows, { onConflict: "player_id" });
+  if (f.error) fail("fund", f.error);
+  console.log(`  ✔ fund updated for ${fundRows.length} players (as of ${asOf})`);
 }
