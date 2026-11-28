@@ -135,7 +135,7 @@ function matchPane() {
   };
   document.onclick = (e) => { const r = $("#res"); if (r && !e.composedPath().some((el) => el.id === "addbox")) r.style.display = "none"; };
   $("#prev").onclick = preview;
-  $("#shr").onclick = async () => { const d = dayObj(); if (d) shareCanvas(await drawLineup(d), `lineup-${d.date}.png`); };
+  $("#shr").onclick = async () => { const d = dayObj(); if (d) shareCanvas(await drawLineup(d), `lineup-${d.date}.jpg`); };
 }
 
 function renderRes() {

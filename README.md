@@ -53,3 +53,9 @@ If Excel reading fails on an .xlsm, use Save As .xlsx and sync that file.
 FT (45+ min) pays ₹50, HT (15+ min) pays ₹30, goalkeepers play free, ground fee ₹500 per day.
 Players with under 15 minutes (injury etc.) are added as "Short": they appear in the lineup, are not counted as played and pay nothing.
 Change the numbers in the `FEES` / `GROUND_FEE` lines at the bottom of `stats.js`.
+
+## Generated images
+- **Lineup:** fixed 9:16 portrait, 1440×2560 (HD), saved as `.jpg`. Lineup on top; score, Man of the Match and substitutes below.
+  Each team's left/right is seen from its own direction of play, so a LWB stands opposite the other team's RWB.
+- **Player card:** 1080×1080.
+- Both use `logo.png` (transparent crest). Keep it in the same folder as `index.html`.

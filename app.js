@@ -102,7 +102,7 @@ async function render() {
 view.addEventListener("click", async (e) => {
   const pl = e.target.closest("[data-player]"); if (pl) return openPlayer(pl.dataset.player);
   const lu = e.target.closest("[data-lineup]");
-  if (lu) { const day = data.days.find((d) => d.date === lu.dataset.lineup); shareCanvas(await drawLineup(day), `lineup-${day.date}.png`); }
+  if (lu) { const day = data.days.find((d) => d.date === lu.dataset.lineup); shareCanvas(await drawLineup(day), `lineup-${day.date}.jpg`); }
 });
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(); }));
 $("#month").onchange = (e) => load(e.target.value);
