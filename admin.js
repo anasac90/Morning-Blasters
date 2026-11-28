@@ -1,6 +1,6 @@
-import { live, sb } from "./api.js";
-import { drawLineup, shareCanvas } from "./share.js";
-import { FEES, GROUND_FEE, feeFor } from "./stats.js";
+import { live, sb } from "./api.js?v=4";
+import { drawLineup, shareCanvas } from "./share.js?v=4";
+import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=4";
 
 const app = document.getElementById("app");
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -244,7 +244,12 @@ function dayObj() {
   return { date: $("#dt").value, blue: +$("#bs").value, red: +$("#rs").value,
     players: rows.map((s) => { const p = pById(s.id); return { name: p.name, nick: nm(p), photo: p.photo_url, team: s.team, time: s.time, position: s.pos, sub: s.sub, gk: s.pos === "GK", mom: s.mom }; }) };
 }
-async function preview() { const d = dayObj(); if (!d) return; $("#cv").replaceChildren(await drawLineup(d)); }
+async function preview() {
+  const d = dayObj(); if (!d) return;
+  const cv = await drawLineup(d), note = document.createElement("p"); note.className = "muted";
+  note.textContent = `Lineup image: ${cv.width} × ${cv.height} px · ratio ${(cv.height / cv.width).toFixed(3)} (3:4 = 1.333)`;
+  $("#cv").replaceChildren(cv, note);
+}
 
 /* ---------- Fund ---------- */
 async function fundPane() {

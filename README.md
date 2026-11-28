@@ -55,7 +55,7 @@ Players with under 15 minutes (injury etc.) are added as "Short": they appear in
 Change the numbers in the `FEES` / `GROUND_FEE` lines at the bottom of `stats.js`.
 
 ## Generated images
-- **Lineup:** fixed 9:16 portrait, 1440×2560 (HD), saved as `.jpg`. Lineup on top; score, Man of the Match and substitutes below.
-  Each team's left/right is seen from its own direction of play, so a LWB stands opposite the other team's RWB.
+- **Lineup:** fixed 3:4 portrait, 1800×2400 (HD), saved as `.jpg`. Tall pitch with both lineups on the left; score, Man of the Match and substitutes on the right.
+  The two halves are exact 180° mirrors: a blue LWB and a red RWB sit at the same spot of their own half.
 - **Player card:** 1080×1080.
 - Both use `logo.png` (transparent crest). Keep it in the same folder as `index.html`.
