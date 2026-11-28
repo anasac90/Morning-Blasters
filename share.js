@@ -166,25 +166,53 @@ export async function drawLineup(day) {
     }
   }
 
-  // right column: score (top) | man of the match (centre) | substitutes (bottom) - equal gaps between sections.
-  // Every section uses the same pattern: card + headline; every photo uses the same size (R) and a team-colour ring.
+  // right column: Red subs (top) | Score + MOM (centred on pitch MID) | Blue subs (bottom)
+  // Every player photo across pitch, MOM, and subs uses the same radius (R = 42) and team-colour ring.
   const teamOf = (p) => (blue.includes(p) ? "blue" : "red");
-  const subTeams = ["red", "blue"].filter((tm) => A[tm].subs.length);
-  const subRows = Math.min(4, Math.max(0, ...subTeams.map((tm) => A[tm].subs.length)));
-  const ITEM = 138, hScore = 252, hMom = mom.length ? 206 : 0, hSubs = subRows ? 86 + subRows * ITEM + 8 : 0;
-  const gap = (PH - hScore - hMom - hSubs) / 2;
-  const yScore = PY, yMom = PY + hScore + gap, ySubs = PY + PH - hSubs;
   const card = (top, h) => { g.fillStyle = "#ffffff12"; roundRect(g, CX, top, CW, h, 20); g.fill(); };
   const headline = (text, top, color) => { g.textAlign = "center"; g.fillStyle = color; g.font = "800 22px system-ui, Arial"; g.fillText(text, CX + CW / 2, top + 36); };
-  const person = (p, cx, top, team) => {          // photo (outer ring diameter 98) with the name underneath
+  const person = (p, cx, top, team) => {          // photo (outer ring diameter 98) with name underneath
     const t = TEAM[team], cy = top + 49;
     drawAvatar(g, imgs.get(p), nameOf(p), cx, cy, R, t.main, t.dark);
     if (p.mom) star(g, cx + 36, cy - 34);
     g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "600 22px system-ui, Arial"; g.fillText(nameOf(p), cx, top + 126, 168);
   };
 
-  // score - red on top, blue below (same order as the pitch)
-  card(yScore, hScore); headline("FULL TIME", yScore, ORANGE);
+  // Helper to size & draw a 2-column substitute card (up to 4 players = 2 rows)
+  const ITEM = 138;
+  const subHeight = (list) => (list.length ? 60 + Math.ceil(Math.min(4, list.length) / 2) * ITEM + 8 : 0);
+  const drawSubCard = (tm, top, h) => {
+    const list = A[tm].subs.slice(0, 4);
+    if (!list.length) return;
+    const t = TEAM[tm];
+    card(top, h);
+    headline(`${t.name} SUBSTITUTES`, top, t.main);
+    list.forEach((p, i) => {
+      const row = Math.floor(i / 2), isLastSingle = i === list.length - 1 && i % 2 === 0;
+      const cx = isLastSingle ? CX + CW / 2 : CX + CW * (i % 2 ? 0.73 : 0.27);
+      person(p, cx, top + 58 + row * ITEM, tm);
+    });
+  };
+
+  const hRedSub = subHeight(A.red.subs);
+  const hBlueSub = subHeight(A.blue.subs);
+  const hScore = 252;
+  const hMom = mom.length ? 206 : 0;
+  const centerGap = hMom ? 24 : 0;
+  const hCenter = hScore + centerGap + hMom;
+
+  // Concentrate Score + MOM around the pitch centre line (MID), clamped safely between the sub cards
+  const minCenterY = PY + (hRedSub ? hRedSub + 20 : 0);
+  const maxCenterY = PY + PH - (hBlueSub ? hBlueSub + 20 : 0) - hCenter;
+  const yScore = Math.max(minCenterY, Math.min(maxCenterY, MID - hCenter / 2));
+  const yMom = yScore + hScore + centerGap;
+
+  // 1. Red substitutes (top)
+  drawSubCard("red", PY, hRedSub);
+
+  // 2. Score (centre-top) – red on top, blue below
+  card(yScore, hScore);
+  headline("FULL TIME", yScore, ORANGE);
   [["red", day.red], ["blue", day.blue]].forEach(([team, goals], i) => {
     const t = TEAM[team], yy = yScore + 52 + i * 96, gr = g.createLinearGradient(CX + 14, 0, CX + CW - 14, 0);
     gr.addColorStop(0, t.main); gr.addColorStop(1, t.dark);
@@ -192,20 +220,16 @@ export async function drawLineup(day) {
     g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "800 32px system-ui, Arial"; g.fillText(t.name, CX + 34, yy + 55);
     g.textAlign = "right"; g.font = "900 70px system-ui, Arial"; g.fillText(String(goals), CX + CW - 34, yy + 66);
   });
-  // man of the match
+
+  // 3. Man of the Match (centre-bottom)
   if (hMom) {
-    card(yMom, hMom); headline("MAN OF THE MATCH", yMom, "#ffd000");
-    mom.forEach((p, i) => person(p, mom.length === 1 ? CX + CW / 2 : CX + CW * (i ? 0.75 : 0.25), yMom + 60, teamOf(p)));
+    card(yMom, hMom);
+    headline("MAN OF THE MATCH", yMom, "#ffd000");
+    mom.forEach((p, i) => person(p, mom.length === 1 ? CX + CW / 2 : CX + CW * (i ? 0.73 : 0.27), yMom + 58, teamOf(p)));
   }
-  // substitutes
-  if (hSubs) {
-    card(ySubs, hSubs); headline("SUBSTITUTES", ySubs, ORANGE);
-    subTeams.forEach((tm, k) => {
-      const t = TEAM[tm], cx = subTeams.length === 1 ? CX + CW / 2 : CX + CW * (tm === "red" ? 0.25 : 0.75);
-      g.textAlign = "center"; g.fillStyle = t.main; g.font = "800 18px system-ui, Arial"; g.fillText(t.name, cx, ySubs + 72);
-      A[tm].subs.slice(0, 4).forEach((p, r) => person(p, cx, ySubs + 86 + r * ITEM, tm));
-    });
-  }
+
+  // 4. Blue substitutes (bottom)
+  drawSubCard("blue", PY + PH - hBlueSub, hBlueSub);
 
   g.fillStyle = "#9fb3c8"; g.textAlign = "center"; g.font = "500 22px system-ui, Arial";
   g.fillText("ACM SPORTS ACADEMY  ·  https://tinyurl.com/Morning-Blasters", LW / 2, LH - 14);
