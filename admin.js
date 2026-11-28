@@ -1,6 +1,6 @@
-import { live, sb } from "./api.js?v=4";
-import { drawLineup, shareCanvas } from "./share.js?v=4";
-import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=4";
+import { live, sb } from "./api.js?v=6";
+import { drawLineup, shareCanvas } from "./share.js?v=6";
+import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=6";
 
 const app = document.getElementById("app");
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

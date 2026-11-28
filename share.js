@@ -138,12 +138,15 @@ export async function drawLineup(day) {
   const bg = g.createLinearGradient(0, 0, 0, LH); bg.addColorStop(0, NAVY); bg.addColorStop(1, "#0a2418");
   g.fillStyle = bg; g.fillRect(0, 0, LW, LH);
 
-  // header: title on one line (two colours), date smaller underneath
+  // header: crest on the left, title (two colours) and a smaller date centred in the rest
+  const lh = 132, lw = logo ? (lh * logo.width) / logo.height : 0;
+  if (logo) g.drawImage(logo, 28, (HEAD - 5 - lh) / 2, lw, lh);
+  const tx0 = logo ? 28 + lw + 20 : 28, tcx = (tx0 + LW - 28) / 2;
   g.textAlign = "left"; g.font = "900 46px system-ui, Arial";
-  const t1 = "MORNING BLASTERS ", t2 = "MATCH LINEUP", w1 = g.measureText(t1).width, w2 = g.measureText(t2).width, hx = (LW - w1 - w2) / 2;
+  const t1 = "MORNING BLASTERS ", t2 = "MATCH LINEUP", w1 = g.measureText(t1).width, w2 = g.measureText(t2).width, hx = tcx - (w1 + w2) / 2;
   g.fillStyle = "#fff"; g.fillText(t1, hx, 72); g.fillStyle = ORANGE; g.fillText(t2, hx + w1, 72);
   g.textAlign = "center"; g.fillStyle = "#b9c9da"; g.font = "600 26px system-ui, Arial";
-  g.fillText(new Date(day.date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).toUpperCase(), LW / 2, 114);
+  g.fillText(new Date(day.date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).toUpperCase(), tcx, 114);
   g.fillStyle = ORANGE; g.fillRect(0, HEAD - 5, LW, 5);
 
   // pitch
@@ -163,55 +166,45 @@ export async function drawLineup(day) {
     }
   }
 
-  // right column: score | man of the match | crest | substitutes (anchored to the bottom)
-  const G = 26, COL_BOTTOM = PY + PH;
-  let y = PY;
+  // right column: score (top) | man of the match (centre) | substitutes (bottom) - equal gaps between sections.
+  // Every section uses the same pattern: card + headline; every photo uses the same size (R) and a team-colour ring.
+  const teamOf = (p) => (blue.includes(p) ? "blue" : "red");
+  const subTeams = ["red", "blue"].filter((tm) => A[tm].subs.length);
+  const subRows = Math.min(4, Math.max(0, ...subTeams.map((tm) => A[tm].subs.length)));
+  const ITEM = 138, hScore = 252, hMom = mom.length ? 206 : 0, hSubs = subRows ? 86 + subRows * ITEM + 8 : 0;
+  const gap = (PH - hScore - hMom - hSubs) / 2;
+  const yScore = PY, yMom = PY + hScore + gap, ySubs = PY + PH - hSubs;
   const card = (top, h) => { g.fillStyle = "#ffffff12"; roundRect(g, CX, top, CW, h, 20); g.fill(); };
+  const headline = (text, top, color) => { g.textAlign = "center"; g.fillStyle = color; g.font = "800 22px system-ui, Arial"; g.fillText(text, CX + CW / 2, top + 36); };
+  const person = (p, cx, top, team) => {          // photo (outer ring diameter 98) with the name underneath
+    const t = TEAM[team], cy = top + 49;
+    drawAvatar(g, imgs.get(p), nameOf(p), cx, cy, R, t.main, t.dark);
+    if (p.mom) star(g, cx + 36, cy - 34);
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "600 22px system-ui, Arial"; g.fillText(nameOf(p), cx, top + 126, 168);
+  };
+
   // score - red on top, blue below (same order as the pitch)
-  card(y, 252);
-  g.textAlign = "center"; g.fillStyle = ORANGE; g.font = "800 22px system-ui, Arial"; g.fillText("FULL TIME", CX + CW / 2, y + 36);
+  card(yScore, hScore); headline("FULL TIME", yScore, ORANGE);
   [["red", day.red], ["blue", day.blue]].forEach(([team, goals], i) => {
-    const t = TEAM[team], yy = y + 52 + i * 96, gr = g.createLinearGradient(CX + 14, 0, CX + CW - 14, 0);
+    const t = TEAM[team], yy = yScore + 52 + i * 96, gr = g.createLinearGradient(CX + 14, 0, CX + CW - 14, 0);
     gr.addColorStop(0, t.main); gr.addColorStop(1, t.dark);
     g.fillStyle = gr; roundRect(g, CX + 14, yy, CW - 28, 86, 16); g.fill();
     g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "800 32px system-ui, Arial"; g.fillText(t.name, CX + 34, yy + 55);
     g.textAlign = "right"; g.font = "900 70px system-ui, Arial"; g.fillText(String(goals), CX + CW - 34, yy + 66);
   });
-  y += 252;
   // man of the match
-  if (mom.length) y += G;
-  mom.forEach((p, i) => {
-    const gr = g.createLinearGradient(CX, y, CX + CW, y); gr.addColorStop(0, "#5a4300"); gr.addColorStop(0.5, "#b88a00"); gr.addColorStop(1, "#5a4300");
-    g.fillStyle = gr; roundRect(g, CX, y, CW, 150, 20); g.fill();
-    drawAvatar(g, imgs.get(p), nameOf(p), CX + 72, y + 75, 50, "#ffd000", "#5a4300");
-    g.textAlign = "left"; g.fillStyle = "#ffe680"; g.font = "800 18px system-ui, Arial"; g.fillText("★ MAN OF THE MATCH", CX + 138, y + 62, CW - 150);
-    g.fillStyle = "#fff"; g.font = "900 34px system-ui, Arial"; g.fillText(nameOf(p), CX + 138, y + 104, CW - 150);
-    y += 150 + (i < mom.length - 1 ? 14 : 0);
-  });
-  const topEnd = y;
-  // substitutes - card sits at the very bottom of the column
-  const subTeams = ["red", "blue"].filter((tm) => A[tm].subs.length);
-  const subsH = subTeams.length ? 20 + subTeams.reduce((t, tm) => t + 40 + Math.min(4, A[tm].subs.length) * 56 + 8, 0) : 0;
-  if (subsH) {
-    let yy = COL_BOTTOM - subsH; card(yy, subsH); yy += 20;
-    for (const tm of subTeams) {
-      const t = TEAM[tm];
-      g.textAlign = "left"; g.fillStyle = t.main; g.font = "800 20px system-ui, Arial"; g.fillText(`${t.name} SUBSTITUTES`, CX + 20, yy + 20);
-      yy += 40;
-      A[tm].subs.slice(0, 4).forEach((p) => {
-        drawAvatar(g, imgs.get(p), nameOf(p), CX + 48, yy + 22, 22, t.main, t.dark);
-        if (p.mom) star(g, CX + 66, yy + 6, 11);
-        g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "600 24px system-ui, Arial"; g.fillText(nameOf(p), CX + 86, yy + 30, CW - 100);
-        yy += 56;
-      });
-      yy += 8;
-    }
+  if (hMom) {
+    card(yMom, hMom); headline("MAN OF THE MATCH", yMom, "#ffd000");
+    mom.forEach((p, i) => person(p, mom.length === 1 ? CX + CW / 2 : CX + CW * (i ? 0.75 : 0.25), yMom + 60, teamOf(p)));
   }
-  // crest in the free space between the top sections and the substitutes
-  const freeTop = topEnd + G, freeBottom = (subsH ? COL_BOTTOM - subsH : COL_BOTTOM) - G, free = freeBottom - freeTop;
-  if (logo && free >= 110) {
-    const lh = Math.min(220, free), lw = (lh * logo.width) / logo.height;
-    g.drawImage(logo, CX + (CW - lw) / 2, freeTop + (free - lh) / 2, lw, lh);
+  // substitutes
+  if (hSubs) {
+    card(ySubs, hSubs); headline("SUBSTITUTES", ySubs, ORANGE);
+    subTeams.forEach((tm, k) => {
+      const t = TEAM[tm], cx = subTeams.length === 1 ? CX + CW / 2 : CX + CW * (tm === "red" ? 0.25 : 0.75);
+      g.textAlign = "center"; g.fillStyle = t.main; g.font = "800 18px system-ui, Arial"; g.fillText(t.name, cx, ySubs + 72);
+      A[tm].subs.slice(0, 4).forEach((p, r) => person(p, cx, ySubs + 86 + r * ITEM, tm));
+    });
   }
 
   g.fillStyle = "#9fb3c8"; g.textAlign = "center"; g.font = "500 22px system-ui, Arial";

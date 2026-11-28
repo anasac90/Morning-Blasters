@@ -1,6 +1,6 @@
-import { getMonths, getMonth, getFund } from "./api.js?v=4";
-import { computeMonth, byRating, byPlayed } from "./stats.js?v=4";
-import { drawLineup, drawPlayerCard, shareCanvas, splitTeams } from "./share.js?v=4";
+import { getMonths, getMonth, getFund } from "./api.js?v=6";
+import { computeMonth, byRating, byPlayed } from "./stats.js?v=6";
+import { drawLineup, drawPlayerCard, shareCanvas, splitTeams } from "./share.js?v=6";
 
 const $ = (s) => document.querySelector(s);
 const view = $("#view");
