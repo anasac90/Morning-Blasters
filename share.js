@@ -138,14 +138,12 @@ export async function drawLineup(day) {
   const bg = g.createLinearGradient(0, 0, 0, LH); bg.addColorStop(0, NAVY); bg.addColorStop(1, "#0a2418");
   g.fillStyle = bg; g.fillRect(0, 0, LW, LH);
 
-  // header
-  const lh = 130, lw = logo ? (lh * logo.width) / logo.height : 0;
-  if (logo) g.drawImage(logo, 28, 10, lw, lh);
-  const tx = 28 + lw + 28;
-  g.textAlign = "left"; g.fillStyle = ORANGE; g.font = "800 30px system-ui, Arial"; g.fillText("MATCH LINEUP", tx, 54);
-  g.fillStyle = "#fff"; g.font = "800 42px system-ui, Arial";
-  g.fillText(new Date(day.date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).toUpperCase(), tx, 102, LW - tx - 30);
-  g.fillStyle = "#9fb3c8"; g.font = "500 25px system-ui, Arial"; g.fillText("ACM SPORTS ACADEMY  ·  6-A-SIDE", tx, 136);
+  // header: title on one line (two colours), date smaller underneath
+  g.textAlign = "left"; g.font = "900 46px system-ui, Arial";
+  const t1 = "MORNING BLASTERS ", t2 = "MATCH LINEUP", w1 = g.measureText(t1).width, w2 = g.measureText(t2).width, hx = (LW - w1 - w2) / 2;
+  g.fillStyle = "#fff"; g.fillText(t1, hx, 72); g.fillStyle = ORANGE; g.fillText(t2, hx + w1, 72);
+  g.textAlign = "center"; g.fillStyle = "#b9c9da"; g.font = "600 26px system-ui, Arial";
+  g.fillText(new Date(day.date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).toUpperCase(), LW / 2, 114);
   g.fillStyle = ORANGE; g.fillRect(0, HEAD - 5, LW, 5);
 
   // pitch
@@ -165,35 +163,37 @@ export async function drawLineup(day) {
     }
   }
 
-  // right column
+  // right column: score | man of the match | crest | substitutes (anchored to the bottom)
+  const G = 26, COL_BOTTOM = PY + PH;
   let y = PY;
-  const card = (h) => { g.fillStyle = "#ffffff12"; roundRect(g, CX, y, CW, h, 20); g.fill(); };
-  // score
-  card(252);
+  const card = (top, h) => { g.fillStyle = "#ffffff12"; roundRect(g, CX, top, CW, h, 20); g.fill(); };
+  // score - red on top, blue below (same order as the pitch)
+  card(y, 252);
   g.textAlign = "center"; g.fillStyle = ORANGE; g.font = "800 22px system-ui, Arial"; g.fillText("FULL TIME", CX + CW / 2, y + 36);
-  [["blue", day.blue], ["red", day.red]].forEach(([team, goals], i) => {
+  [["red", day.red], ["blue", day.blue]].forEach(([team, goals], i) => {
     const t = TEAM[team], yy = y + 52 + i * 96, gr = g.createLinearGradient(CX + 14, 0, CX + CW - 14, 0);
     gr.addColorStop(0, t.main); gr.addColorStop(1, t.dark);
     g.fillStyle = gr; roundRect(g, CX + 14, yy, CW - 28, 86, 16); g.fill();
     g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "800 32px system-ui, Arial"; g.fillText(t.name, CX + 34, yy + 55);
     g.textAlign = "right"; g.font = "900 70px system-ui, Arial"; g.fillText(String(goals), CX + CW - 34, yy + 66);
   });
-  y += 252 + 14;
+  y += 252;
   // man of the match
-  mom.forEach((p) => {
+  if (mom.length) y += G;
+  mom.forEach((p, i) => {
     const gr = g.createLinearGradient(CX, y, CX + CW, y); gr.addColorStop(0, "#5a4300"); gr.addColorStop(0.5, "#b88a00"); gr.addColorStop(1, "#5a4300");
     g.fillStyle = gr; roundRect(g, CX, y, CW, 150, 20); g.fill();
     drawAvatar(g, imgs.get(p), nameOf(p), CX + 72, y + 75, 50, "#ffd000", "#5a4300");
     g.textAlign = "left"; g.fillStyle = "#ffe680"; g.font = "800 18px system-ui, Arial"; g.fillText("★ MAN OF THE MATCH", CX + 138, y + 62, CW - 150);
     g.fillStyle = "#fff"; g.font = "900 34px system-ui, Arial"; g.fillText(nameOf(p), CX + 138, y + 104, CW - 150);
-    y += 150 + 14;
+    y += 150 + (i < mom.length - 1 ? 14 : 0);
   });
-  // substitutes
+  const topEnd = y;
+  // substitutes - card sits at the very bottom of the column
   const subTeams = ["red", "blue"].filter((tm) => A[tm].subs.length);
-  if (subTeams.length) {
-    const h = 20 + subTeams.reduce((t, tm) => t + 40 + Math.min(4, A[tm].subs.length) * 56 + 8, 0);
-    card(h);
-    let yy = y + 20;
+  const subsH = subTeams.length ? 20 + subTeams.reduce((t, tm) => t + 40 + Math.min(4, A[tm].subs.length) * 56 + 8, 0) : 0;
+  if (subsH) {
+    let yy = COL_BOTTOM - subsH; card(yy, subsH); yy += 20;
     for (const tm of subTeams) {
       const t = TEAM[tm];
       g.textAlign = "left"; g.fillStyle = t.main; g.font = "800 20px system-ui, Arial"; g.fillText(`${t.name} SUBSTITUTES`, CX + 20, yy + 20);
@@ -206,14 +206,16 @@ export async function drawLineup(day) {
       });
       yy += 8;
     }
-    y += h + 14;
   }
-  // spare room at the bottom of the column: show the crest
-  const left = PY + PH - y;
-  if (logo && left > 170) { const hh = Math.min(left - 10, 300), ww = (hh * logo.width) / logo.height; g.drawImage(logo, CX + (CW - ww) / 2, y + (left - hh) / 2, ww, hh); }
+  // crest in the free space between the top sections and the substitutes
+  const freeTop = topEnd + G, freeBottom = (subsH ? COL_BOTTOM - subsH : COL_BOTTOM) - G, free = freeBottom - freeTop;
+  if (logo && free >= 110) {
+    const lh = Math.min(220, free), lw = (lh * logo.width) / logo.height;
+    g.drawImage(logo, CX + (CW - lw) / 2, freeTop + (free - lh) / 2, lw, lh);
+  }
 
-  g.fillStyle = "#9fb3c8"; g.textAlign = "center"; g.font = "500 21px system-ui, Arial";
-  g.fillText("ACM SPORTS ACADEMY  ·  anasac90.github.io/Morning-Blasters", LW / 2, LH - 14);
+  g.fillStyle = "#9fb3c8"; g.textAlign = "center"; g.font = "500 22px system-ui, Arial";
+  g.fillText("ACM SPORTS ACADEMY  ·  https://tinyurl.com/Morning-Blasters", LW / 2, LH - 14);
   return c;
 }
 
@@ -246,6 +248,6 @@ export async function drawPlayerCard(p, { photo, label: monthLabel, rank } = {})
     g.fillStyle = "#fff"; g.font = "800 80px system-ui, Arial"; g.fillText(v, x, y + 90);
     g.fillStyle = "#cfe"; g.font = "600 26px system-ui, Arial"; g.fillText(k, x, y + 140);
   });
-  g.fillStyle = "#cfe"; g.font = "500 26px system-ui, Arial"; g.fillText("ACM Sports Academy · anasac90.github.io/Morning-Blasters", S / 2, 1035);
+  g.fillStyle = "#cfe"; g.font = "500 26px system-ui, Arial"; g.fillText("ACM Sports Academy · https://tinyurl.com/Morning-Blasters", S / 2, 1035);
   return c;
 }
