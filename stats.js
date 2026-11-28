@@ -35,3 +35,9 @@ export const byPlayed = (a, b) => b.played - a.played || b.won - a.won;
 
 // Merge several months into one "all-time" month-like object.
 export const mergeMonths = (months) => ({ days: months.flatMap((m) => m.days) });
+
+// ---- Match-day money rules ----
+// FT = 45+ min, HT = 15+ min, PART = played less than 15 min (not counted as played, no fee).
+export const FEES = { FT: 50, HT: 30 };
+export const GROUND_FEE = 500;           // paid to ACM Sports Academy per day
+export const feeFor = (time, position) => (position === "GK" ? 0 : FEES[time] ?? 0);   // goalkeepers play free

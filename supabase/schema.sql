@@ -18,7 +18,7 @@ create table match_players (
   match_id uuid not null references matches(id) on delete cascade,
   player_id uuid not null references players(id) on delete cascade,
   team text not null check (team in ('blue','red')),
-  time text not null default 'FT' check (time in ('FT','HT')),
+  time text not null default 'FT' check (time in ('FT','HT','PART')),
   is_gk boolean not null default false,
   mom boolean not null default false,
   unique (match_id, player_id)

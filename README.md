@@ -14,10 +14,11 @@ Until `config.js` is filled in, the site runs in read-only mode from `data/*.jso
 ## Updating an existing project (v2: nicknames, positions, fund)
 1. Supabase → SQL Editor → run `supabase/migration-2.sql` once.
 2. Copy the new files over your project (keep your own `config.js` and `scripts/.env`), then `git add . && git commit && git push`.
-3. Run the Excel sync again (`scripts/sync.bat`) – it now also loads the fund balances.
+3. Run `supabase/migration-3.sql` once (adds the "Short play" time option).
+4. Run the Excel sync again (`scripts/sync.bat`) – it now also loads the fund balances.
 
 ## Daily use (admin.html)
-- **Daily match:** pick the date, enter scores, set each player's team / FT-HT / GK / MOM → Save.
+- **Daily match:** pick the date, then add only the players who played (type a name → Add; unknown names can be created on the spot), enter scores, set each player's team / FT-HT / GK / MOM → Save.
   Then **Preview lineup** and **Share lineup** (on a phone this opens the share sheet → WhatsApp).
 - Per player in a match: Team, FT/HT, Starting or SUB, Position (GK, LWB, CB, RWB, LF, RF), MOM.
   Positions are remembered for the next match and can always be changed.
@@ -46,3 +47,8 @@ Each time:
 
 The sync replaces the days that are in the sheet. Don't edit the same dates in the admin page.
 If Excel reading fails on an .xlsm, use Save As .xlsx and sync that file.
+
+## Match-day money rules (stats.js)
+FT (45+ min) pays ₹50, HT (15+ min) pays ₹30, goalkeepers play free, ground fee ₹500 per day.
+Players with under 15 minutes (injury etc.) are added as "Short": they appear in the lineup, are not counted as played and pay nothing.
+Change the numbers in the `FEES` / `GROUND_FEE` lines at the bottom of `stats.js`.

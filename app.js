@@ -49,7 +49,7 @@ function leaders() {
 function matches() {
   return [...data.days].reverse().map((d) => {
     const { blue, red } = splitTeams(d);
-    const list = (arr) => arr.map((p) => `<li>${plink(p.name)}${p.time === "HT" || p.time?.startsWith("HT") ? " <span class='muted'>(HT)</span>" : ""}${p.gk || /GK/.test(p.time ?? "") ? " 🧤" : ""}${p.mom ? " <span class='mom'>★ MOM</span>" : ""}</li>`).join("");
+    const list = (arr) => arr.map((p) => `<li>${plink(p.name)}${p.time === "HT" || p.time?.startsWith("HT") ? " <span class='muted'>(HT)</span>" : ""}${p.time === "PART" ? " <span class='muted'>(short)</span>" : ""}${p.gk || /GK/.test(p.time ?? "") ? " 🧤" : ""}${p.mom ? " <span class='mom'>★ MOM</span>" : ""}</li>`).join("");
     return `<details class="card"><summary>${dayName(d.date)} &nbsp; <span class="score"><span class="blue">${d.blue}</span> : <span class="red">${d.red}</span></span></summary>
       <div class="teams"><div><h4 class="blue">Blue</h4><ul>${list(blue)}</ul></div><div><h4 class="red">Red</h4><ul>${list(red)}</ul></div></div>
       <button class="btn alt" data-lineup="${d.date}">Share lineup image</button></details>`;
