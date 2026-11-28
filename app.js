@@ -7,6 +7,7 @@ const view = $("#view");
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const n = (v) => (Number.isInteger(v) ? v : v.toFixed(1));
 const monthName = (m) => new Date(m + "-01").toLocaleString("en", { month: "long", year: "numeric" });
+const monthOnly = (m) => new Date(m + "-01").toLocaleString("en", { month: "long" });
 const dayName = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const MEDALS = ["🥇", "🥈", "🥉"];
 
@@ -26,11 +27,28 @@ async function load(m) {
 function ratings() {
   const { totalDays, minPlay, players } = computeMonth(data);
   const rated = players.filter((p) => p.eligible).sort(byRating);
+  const unrated = players.filter((p) => !p.eligible).sort(byPlayed);
+
   const rows = rated.map((p, i) => `<tr><td>${i + 1}</td><td>${plink(p.name)}</td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td>
     <td>${p.performance.toFixed(2)}</td><td>${p.attendance.toFixed(2)}</td><td>${p.momScore.toFixed(2)}</td><td>−${p.failure.toFixed(2)}</td><td class="rating">${p.rating.toFixed(2)}</td></tr>`).join("");
+
   const podium = rated.slice(0, 3).map((p, i) => `<div class="card p${i + 1}">${MEDALS[i]}<br>${avatar(p.name)}<br>${plink(p.name)}<b class="rating">${p.rating.toFixed(2)}</b></div>`).join("");
-  return `<div class="podium">${podium}</div><div class="card scroll"><p class="muted">${totalDays} days played · minimum ${minPlay.toFixed(1)} days to be rated · tap a name for the player card</p>
-    <table><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Lost</th><th>MOM</th><th>Perf /5</th><th>Att /3.5</th><th>MOM /1.5</th><th>Loss</th><th>Total /10</th></tr>${rows}</table></div>`;
+
+  const unratedHtml = unrated.length
+    ? `<details class="card"><summary>Other players (${unrated.length}) – below minimum attendance</summary>
+        <div class="scroll" style="margin-top:10px"><table><thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Lost</th><th>MOM</th></tr></thead>
+        <tbody>${unrated.map((p, i) => `<tr><td>${i + 1}</td><td>${plink(p.name)}</td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td></tr>`).join("")}</tbody></table></div></details>`
+    : "";
+
+  return `<div class="podium">${podium}</div>
+    <div class="card">
+      <h3 class="rating-title">${esc(monthOnly(month))} Month's Rating</h3>
+      <p class="muted rating-sub">Total Played: ${totalDays} Days, Minimum Attendance Required for rating: ${n(minPlay)} Days</p>
+      <div class="table-wrap"><table class="rating-table">
+        <thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Lost</th><th>MOM</th><th>Perf /5</th><th>Att /3.5</th><th>MOM /1.5</th><th>Loss</th><th>Total /10</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>${unratedHtml}`;
 }
 
 function leaders() {
@@ -58,7 +76,7 @@ function matches() {
 
 async function gallery() {
   let list = [];
-  try { list = (await (await fetch("data/photos.json")).json()).filter((p) => !p.driveId.startsWith("PASTE")); } catch {}
+  try { list = (await (await fetch("data/photos.json")).json()).filter((p) => !p.driveId.startsWith("PASTE")); } catch { }
   if (!list.length) return `<div class="card muted">No photos yet.</div>`;
   return `<div class="photos">${list.map((p) => `<figure style="margin:0"><a href="https://drive.google.com/file/d/${esc(p.driveId)}/view" target="_blank" rel="noopener">
     <img loading="lazy" src="https://drive.google.com/thumbnail?id=${esc(p.driveId)}&sz=w600" alt="${esc(p.caption)}"></a><figcaption class="muted">${esc(p.caption)}</figcaption></figure>`).join("")}</div>`;

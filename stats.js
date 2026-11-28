@@ -3,7 +3,7 @@ const WEIGHT = { FT: 1, "FT (GK)": 1, "GK + HT": 1, HT: 0.5, "HT (GK)": 0.5 };
 
 export function computeMonth(month) {
   const totalDays = month.days.length;
-  const minPlay = totalDays * 0.3;
+  const minPlay = totalDays ? Math.ceil(totalDays * 0.6 - 1e-9) / 2 : 0;
   const map = new Map();
   for (const day of month.days) {
     for (const p of day.players) {
