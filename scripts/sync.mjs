@@ -29,7 +29,7 @@ async function readDays(path) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(path);
   const ws = wb.worksheets[0];
-  const days = [], balances = {};
+  const days = [], balances = {}, fundDaily = [];
   let lastCol = null;
   for (let c = FIRST_DAY_COL; c <= ws.columnCount; c += BLOCK) {
     const d = val(ws.getCell(HEADER_ROW, c));
@@ -47,7 +47,19 @@ async function readDays(path) {
         players.push({ name, time: String(time), result, mom: argb === MOM_FILL });
       }
     }
-    if (players.length) { days.push({ date: d.toISOString().slice(0, 10), blue, red, players }); lastCol = c; }
+    if (players.length) {
+      const iso = d.toISOString().slice(0, 10);
+      days.push({ date: iso, blue, red, players });
+      fundDaily.push({
+        date: iso,
+        expenses: Number(val(ws.getCell(5, c))) || 0,
+        other_income: Number(val(ws.getCell(6, c))) || 0,
+        advance: Number(val(ws.getCell(8, c))) || 0,
+        pending: Number(val(ws.getCell(9, c))) || 0,
+        actual_balance: Number(val(ws.getCell(10, c))) || 0,
+      });
+      lastCol = c;
+    }
   }
   // Fund: running balance of every player on the last played day (negative = pending, positive = paid extra)
   if (lastCol) {
@@ -56,7 +68,7 @@ async function readDays(path) {
       if (typeof b === "number") balances[String(val(ws.getCell(r, 5))).trim()] = b;
     }
   }
-  return { days, balances, asOf: days.length ? days[days.length - 1].date : null };
+  return { days, balances, fundDaily, asOf: days.length ? days[days.length - 1].date : null };
 }
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -70,7 +82,7 @@ if (!dry) {
 }
 
 for (const file of files.filter((f) => !f.startsWith("--"))) {
-  const { days, balances, asOf } = await readDays(file);
+  const { days, balances, fundDaily, asOf } = await readDays(file);
   const owing = Object.values(balances).filter((b) => b < 0), extra = Object.values(balances).filter((b) => b > 0);
   const entries = days.reduce((n, d) => n + d.players.length, 0);
   console.log(`${file}: ${days.length} days, ${entries} player entries`);
@@ -101,6 +113,14 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
   const ins = await sb.from("match_players").insert(rows);
   if (ins.error) fail("entries", ins.error);
   console.log(`  ✔ synced ${days.length} days`);
+
+  // Daily committee fund history (safe to upsert for any month)
+  if (fundDaily.length) {
+    const now = new Date().toISOString();
+    const fd = await sb.from("fund_daily").upsert(fundDaily.map((x) => ({ ...x, updated_at: now })), { onConflict: "date" });
+    if (fd.error) fail("fund_daily", fd.error);
+    console.log(`  ✔ committee fund synced for ${fundDaily.length} days`);
+  }
 
   // Fund snapshot – only if this file is not older than what is already stored
   const { data: latest } = await sb.from("fund").select("as_of").order("as_of", { ascending: false }).limit(1);

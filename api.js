@@ -42,12 +42,27 @@ export async function getMonth(m) {
   return { month: m, days: data.map(toDay) };
 }
 
-// Fund: balance < 0 = pending to pay, balance > 0 = paid extra
+// Fund: balance < 0 = pending to pay, balance > 0 = paid extra + daily committee snapshots
 export async function getFund() {
   if (!live) { try { return await (await fetch("data/fund.json")).json(); } catch { return null; } }
   const c = await sb();
-  const { data, error } = await c.from("fund").select("balance,as_of,players(name,photo_url)").neq("balance", 0);
+  const [{ data, error }, { data: daily, error: e2 }] = await Promise.all([
+    c.from("fund").select("balance,as_of,players(name,photo_url)").neq("balance", 0),
+    c.from("fund_daily").select("date,actual_balance,pending,advance,other_income,expenses").order("date", { ascending: false }),
+  ]);
   if (error) throw error;
+  if (e2) throw e2;
   const asOf = data.map((r) => r.as_of).filter(Boolean).sort().pop() ?? null;
-  return { asOf, items: data.map((r) => ({ name: r.players.name, photo: r.players.photo_url, balance: Number(r.balance) })) };
+  return {
+    asOf,
+    items: data.map((r) => ({ name: r.players.name, photo: r.players.photo_url, balance: Number(r.balance) })),
+    daily: (daily ?? []).map((r) => ({
+      date: r.date,
+      actual: Number(r.actual_balance),
+      pending: Number(r.pending),
+      advance: Number(r.advance),
+      income: Number(r.other_income),
+      expenses: Number(r.expenses),
+    })),
+  };
 }
