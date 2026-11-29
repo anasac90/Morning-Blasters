@@ -334,6 +334,9 @@ function openMatch(date) {
   d.innerHTML = `
     <div class="md-head">
       <div><h3>${dayName(day.date)}</h3><span class="muted">Full Match Lineup</span></div>
+      <div style="margin-top:12px;text-align:center">
+        <button class="btn-wa" id="share-lu">📤 Share Lineup (WhatsApp)</button>
+      </div>
       <button class="md-close" id="cl" aria-label="Close">✕</button>
     </div>
     <div class="mc-score md-score">
@@ -361,6 +364,19 @@ function openMatch(date) {
       <div class="md-sec"><h4 class="blue">BLUE SUBSTITUTES</h4>${subList(A.blue.subs, "blue")}</div>
     </div>`;
   d.showModal();
+  const btn = document.getElementById("share-lu");
+  if (btn) {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      btn.textContent = "Generating…";
+      try {
+        await shareCanvas(await drawLineup(day), `lineup-${day.date}.jpg`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "📤 Share Lineup (WhatsApp)";
+      }
+    };
+  }
   $("#cl").onclick = () => d.close();
   d.onclick = (e) => { if (e.target === d) d.close(); };
 }
