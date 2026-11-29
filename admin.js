@@ -124,7 +124,8 @@ function matchPane() {
       <div class="rowf"><button class="btn" id="save">Save match</button><button class="btn alt" id="prev">Preview lineup</button><button class="btn alt" id="shr">Share lineup (WhatsApp)</button></div><div id="msg" class="muted"></div>
       <div id="cv"></div></div>`;
   sel = []; drawTable();
-  $("#ld").onclick = loadDay; $("#save").onclick = save;
+  $("#ld").onclick = loadDay; $("#dt").onchange = loadDay; $("#save").onclick = save;
+  loadDay();
   $("#addp").onfocus = renderRes; $("#addp").oninput = renderRes; $("#addt").onchange = renderRes;
   $("#addb").onclick = addFromInput;
   $("#addp").onkeydown = (e) => { if (e.key === "Enter") addFromInput(); if (e.key === "Escape") $("#res").style.display = "none"; };
