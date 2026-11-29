@@ -222,6 +222,7 @@ async function loadDay() {
     sub: r.is_sub,
     mom: r.mom,
   }));
+  drawTable();
 }
 function check(rows) {
   for (const team of ["blue", "red"]) {
