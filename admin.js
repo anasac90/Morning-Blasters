@@ -69,17 +69,19 @@ function playersPane() {
     const p = pById(id);
     if (p) Object.assign(p, patch);
   };
-  document.querySelectorAll("[data-pos]").forEach((i) => (i.onchange = () => upd(i.dataset.pos, { position: i.value || null })));
-  document.querySelectorAll("[data-active]").forEach((i) => (i.onchange = () => upd(i.dataset.active, { active: i.checked })));
+
   document.querySelectorAll("[data-photo]").forEach((i) => (i.onchange = async () => {
     const f = i.files[0]; if (!f) return;
-    const blob = await resize(f, 500), path = `${i.dataset.photo}.jpg`;
+    const blob = await cropPhoto(f);
+    if (!blob) { i.value = ""; return; }
+    const path = `${i.dataset.photo}.jpg`;
     const up = await c.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg" });
     if (up.error) return alert(up.error.message);
     const url = c.storage.from("avatars").getPublicUrl(path).data.publicUrl + "?v=" + Date.now();
     await upd(i.dataset.photo, { photo_url: url });
     await loadPlayers(); playersPane();
   }));
+
   document.querySelectorAll("[data-delphoto]").forEach((a) => (a.onclick = async () => {
     if (!confirm("Delete this profile photo?")) return;
     const rm = await c.storage.from("avatars").remove([`${a.dataset.delphoto}.jpg`]);
@@ -137,6 +139,114 @@ function matchPane() {
   document.onclick = (e) => { const r = $("#res"); if (r && !e.composedPath().some((el) => el.id === "addbox")) r.style.display = "none"; };
   $("#prev").onclick = preview;
   $("#shr").onclick = async () => { const d = dayObj(); if (d) shareCanvas(await drawLineup(d), `lineup-${d.date}.jpg`); };
+}
+
+function cropPhoto(file) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+
+      const dlg = document.createElement("dialog");
+      dlg.style.cssText = "border:0;border-radius:16px;padding:16px;max-width:360px;width:94%;background:#1a232c;color:#e8eef3;text-align:center;";
+      dlg.innerHTML = `
+        <h3 style="margin:0 0 6px;font-size:1.05rem">Crop Player Photo</h3>
+        <p style="margin:0 0 12px;font-size:.8rem;color:#9aa7b2">Drag to center face inside the circle · Slide to zoom</p>
+        <canvas id="crop-cv" width="300" height="300" style="width:100%;max-width:300px;aspect-ratio:1;border-radius:12px;touch-action:none;cursor:grab;background:#0d131a"></canvas>
+        <div style="display:flex;align-items:center;gap:10px;margin:12px 4px">
+          <span style="font-size:.82rem;color:#9aa7b2">Zoom</span>
+          <input id="crop-zoom" type="range" min="1" max="3.5" step="0.02" value="1" style="flex:1;accent-color:#1f8a3b">
+        </div>
+        <div style="display:flex;justify-content:center;gap:8px;margin-top:8px">
+          <button id="crop-ok" class="btn" type="button">Crop &amp; Upload</button>
+          <button id="crop-no" class="btn alt" type="button">Cancel</button>
+        </div>`;
+      document.body.appendChild(dlg);
+      dlg.showModal();
+
+      const cv = dlg.querySelector("#crop-cv");
+      const ctx = cv.getContext("2d");
+      const zoomEl = dlg.querySelector("#crop-zoom");
+      const S = 300, R = 130; // preview size & reference circle radius
+      const baseScale = Math.max((R * 2) / img.width, (R * 2) / img.height);
+
+      let zoom = 1, ox = 0, oy = 0, dragging = false, sx = 0, sy = 0;
+
+      const clamp = () => {
+        const sc = baseScale * zoom;
+        const maxX = Math.max(0, (img.width * sc - R * 2) / 2);
+        const maxY = Math.max(0, (img.height * sc - R * 2) / 2);
+        ox = Math.max(-maxX, Math.min(maxX, ox));
+        oy = Math.max(-maxY, Math.min(maxY, oy));
+      };
+
+      const draw = () => {
+        clamp();
+        const sc = baseScale * zoom;
+        const w = img.width * sc, h = img.height * sc;
+        ctx.clearRect(0, 0, S, S);
+        ctx.drawImage(img, (S - w) / 2 + ox, (S - h) / 2 + oy, w, h);
+
+        // Dark mask outside reference circle
+        ctx.save();
+        ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
+        ctx.beginPath();
+        ctx.rect(0, 0, S, S);
+        ctx.arc(S / 2, S / 2, R, 0, Math.PI * 2, true);
+        ctx.fill();
+
+        // Reference circle border
+        ctx.beginPath();
+        ctx.arc(S / 2, S / 2, R, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      zoomEl.oninput = () => { zoom = +zoomEl.value; draw(); };
+
+      cv.onpointerdown = (e) => {
+        dragging = true; sx = e.clientX; sy = e.clientY;
+        cv.setPointerCapture(e.pointerId);
+        cv.style.cursor = "grabbing";
+      };
+      cv.onpointermove = (e) => {
+        if (!dragging) return;
+        const ratio = S / cv.getBoundingClientRect().width;
+        ox += (e.clientX - sx) * ratio;
+        oy += (e.clientY - sy) * ratio;
+        sx = e.clientX; sy = e.clientY;
+        draw();
+      };
+      cv.onpointerup = cv.onpointercancel = () => { dragging = false; cv.style.cursor = "grab"; };
+
+      const close = (res) => { dlg.close(); dlg.remove(); resolve(res); };
+      dlg.querySelector("#crop-no").onclick = () => close(null);
+      dlg.oncancel = (e) => { e.preventDefault(); close(null); };
+
+      dlg.querySelector("#crop-ok").onclick = () => {
+        // Export crisp 400x400 square centered on the reference circle
+        const OUT = 400;
+        const out = document.createElement("canvas");
+        out.width = OUT; out.height = OUT;
+        const octx = out.getContext("2d");
+        const sc = baseScale * zoom;
+        const factor = OUT / (R * 2);
+        const w = img.width * sc * factor;
+        const h = img.height * sc * factor;
+        octx.fillStyle = "#111";
+        octx.fillRect(0, 0, OUT, OUT);
+        octx.drawImage(img, (OUT - w) / 2 + ox * factor, (OUT - h) / 2 + oy * factor, w, h);
+        out.toBlob((blob) => close(blob), "image/jpeg", 0.88);
+      };
+
+      draw();
+    };
+    img.src = url;
+  });
 }
 
 function renderRes() {

@@ -182,7 +182,7 @@ async function drawLeadersCollage() {
   const W = 1080, pad = 36, gap = 24;
   const cardW = (W - pad * 2 - gap) / 2;
   const headerH = 148, footerH = 64;
-  const cardHeadH = 82, rowH = 66, rowGap = 10, cardPadB = 18;
+  const cardHeadH = 82, rowH = 76, rowGap = 10, cardPadB = 18;
   const cardH = (c) => cardHeadH + Math.max(c.top.length, 1) * (rowH + rowGap) + cardPadB;
 
   const row1H = Math.max(cardH(cats[0]), cardH(cats[1]));
@@ -284,10 +284,10 @@ async function drawLeadersCollage() {
         ctx.textAlign = "center";
         ctx.font = "24px system-ui, sans-serif";
         ctx.fillStyle = "#ffffff";
-        ctx.fillText(MEDALS[rank - 1], rx + 26, ry + 41);
+        ctx.fillText(MEDALS[rank - 1], rx + 26, ry + 46);
 
-        // Avatar
-        const ax = rx + 72, ay = ry + rowH / 2, ar = 22;
+        // Avatar (radius 27 = 54px diameter, up from 44px)
+        const ax = rx + 78, ay = ry + rowH / 2, ar = 27;
         const img = imgMap[p.name];
         ctx.save();
         ctx.beginPath();
@@ -320,7 +320,7 @@ async function drawLeadersCollage() {
         const valText = c.val(p);
         ctx.font = "800 17px system-ui, sans-serif";
         const vw = Math.max(ctx.measureText(valText).width + 22, 68);
-        const vx = rx + rw - vw - 12, vy = ry + 16, vh = 34;
+        const vx = rx + rw - vw - 12, vy = ry + 21, vh = 34;
         rrect(vx, vy, vw, vh, 999);
         ctx.fillStyle = c.accent + "30";
         ctx.fill();
@@ -332,13 +332,13 @@ async function drawLeadersCollage() {
         ctx.textAlign = "left";
         ctx.font = "600 19px system-ui, sans-serif";
         ctx.fillStyle = "#e8eef3";
-        const maxNameW = vx - (rx + 106) - 10;
+        const maxNameW = vx - (rx + 116) - 10;
         let label = p.name;
         while (ctx.measureText(label).width > maxNameW && label.length > 1) {
           label = label.slice(0, -1);
         }
         if (label !== p.name) label += "…";
-        ctx.fillText(label, rx + 106, ry + 39);
+        ctx.fillText(label, rx + 116, ry + 44);
       });
     }
     ctx.restore();
@@ -508,22 +508,24 @@ function openPlayer(name) {
 }
 
 function openMatch(date, cardEl) {
-  const card = cardEl || document.querySelector(`[data-date="${date}"]`);
+  const card = cardEl || document.querySelector(`[data-match="${date}"]`);
   if (!card) return;
 
-  // If this match is already expanded, collapse it
-  const existing = card.querySelector(".md-expand");
-  if (existing) {
-    existing.remove();
+  const collapse = (box) => {
+    if (box.dataset.closing) return;
+    box.dataset.closing = "1";
+    box.classList.remove("open");
     card.classList.remove("is-open");
-    return;
-  }
+    const done = () => box.remove();
+    box.addEventListener("transitionend", (e) => {
+      if (e.target === box && e.propertyName === "grid-template-rows") done();
+    }, { once: true });
+    setTimeout(done, 350); // fallback if reduced-motion is enabled
+  };
 
-  // Auto-close any other expanded match
-  document.querySelectorAll(".md-expand").forEach((el) => {
-    el.closest(".is-open")?.classList.remove("is-open");
-    el.remove();
-  });
+  // If this match is already expanded, smoothly collapse it
+  const existing = card.querySelector(".md-expand");
+  if (existing) return collapse(existing);
 
   const day = data.days.find((d) => d.date === date);
   if (!day) return;
@@ -554,7 +556,7 @@ function openMatch(date, cardEl) {
 
   const box = document.createElement("div");
   box.className = "md-expand";
-  box.innerHTML = `
+  box.innerHTML = `<div class="md-expand-inner">
     <div class="md-bar">
       <button class="btn-wa" data-share-lu>📤 Share Lineup (WhatsApp)</button>
       <button class="md-collapse-btn" data-collapse>▲ Collapse</button>
@@ -584,17 +586,15 @@ function openMatch(date, cardEl) {
     </div>
     <div class="md-foot">
       <button class="md-collapse-btn" data-collapse>▲ Collapse</button>
-    </div>`;
+    </div>
+  </div>`;
 
   // Prevent clicks inside the expanded area from re-triggering the card click
   box.addEventListener("click", (e) => e.stopPropagation());
 
   // Collapse buttons (top and bottom)
   box.querySelectorAll("[data-collapse]").forEach((btn) => {
-    btn.onclick = () => {
-      box.remove();
-      card.classList.remove("is-open");
-    };
+    btn.onclick = () => collapse(box);
   });
 
   // WhatsApp lineup image share
@@ -614,7 +614,8 @@ function openMatch(date, cardEl) {
 
   card.classList.add("is-open");
   card.appendChild(box);
-  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  // Trigger smooth expand on next frame
+  requestAnimationFrame(() => box.classList.add("open"));
 }
 
 async function render() {

@@ -152,7 +152,7 @@ export async function drawLineup(day) {
   // pitch
   const y0 = PY + 30, y1 = PY + PH - 30, MID = (y0 + y1) / 2;
   drawPitch(g, y0, y1, MID, logo);
-  const R = 42;
+  const R = 50;
   for (const team of ["red", "blue"]) {
     const t = TEAM[team], dir = team === "red" ? 1 : -1;          // dir = direction towards the centre line
     for (const pos of POS) {
@@ -160,9 +160,9 @@ export async function drawLineup(day) {
       const x = PX + (team === "blue" ? FX[pos] : 1 - FX[pos]) * PW;
       const y = team === "red" ? y0 + DIST[pos] : y1 - DIST[pos];
       drawAvatar(g, imgs.get(p), nameOf(p), x, y, R, t.main, t.dark);
-      badge(g, pos, x - 34, y - dir * 36, t.main);
-      if (p.mom) star(g, x + 36, y - dir * 34);
-      plate(g, nameOf(p), x, y + dir * (R + 28), t.main, dir);
+      badge(g, pos, x - 40, y - dir * 42, t.main);
+      if (p.mom) star(g, x + 42, y - dir * 40);
+      plate(g, nameOf(p), x, y + dir * (R + 26), t.main, dir);
     }
   }
 
@@ -171,15 +171,15 @@ export async function drawLineup(day) {
   const teamOf = (p) => (blue.includes(p) ? "blue" : "red");
   const card = (top, h) => { g.fillStyle = "#ffffff12"; roundRect(g, CX, top, CW, h, 20); g.fill(); };
   const headline = (text, top, color) => { g.textAlign = "center"; g.fillStyle = color; g.font = "800 22px system-ui, Arial"; g.fillText(text, CX + CW / 2, top + 36); };
-  const person = (p, cx, top, team) => {          // photo (outer ring diameter 98) with name underneath
-    const t = TEAM[team], cy = top + 49;
+  const person = (p, cx, top, team) => {          // photo with name underneath
+    const t = TEAM[team], cy = top + 57;
     drawAvatar(g, imgs.get(p), nameOf(p), cx, cy, R, t.main, t.dark);
-    if (p.mom) star(g, cx + 36, cy - 34);
-    g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "600 22px system-ui, Arial"; g.fillText(nameOf(p), cx, top + 126, 168);
+    if (p.mom) star(g, cx + 42, cy - 40);
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "600 22px system-ui, Arial"; g.fillText(nameOf(p), cx, top + 138, 168);
   };
 
   // Helper to size & draw a 2-column substitute card (up to 4 players = 2 rows)
-  const ITEM = 138;
+  const ITEM = 150;
   const subHeight = (list) => (list.length ? 60 + Math.ceil(Math.min(4, list.length) / 2) * ITEM + 8 : 0);
   const drawSubCard = (tm, top, h) => {
     const list = A[tm].subs.slice(0, 4);
@@ -197,7 +197,7 @@ export async function drawLineup(day) {
   const hRedSub = subHeight(A.red.subs);
   const hBlueSub = subHeight(A.blue.subs);
   const hScore = 252;
-  const hMom = mom.length ? 206 : 0;
+  const hMom = mom.length ? 218 : 0;
   const centerGap = hMom ? 24 : 0;
   const hCenter = hScore + centerGap + hMom;
 
