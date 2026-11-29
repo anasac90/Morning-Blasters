@@ -10,6 +10,7 @@ const monthName = (m) => new Date(m + "-01").toLocaleString("en", { month: "long
 const monthOnly = (m) => new Date(m + "-01").toLocaleString("en", { month: "long" });
 const dayName = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const MEDALS = ["🥇", "🥈", "🥉"];
+let matchLimit = 5;
 
 let data = null, tab = "matches", photos = {}, month = "";
 
@@ -46,7 +47,7 @@ function assignSlots(list) {
 }
 
 async function load(m) {
-  month = m; data = await getMonth(m); photos = {};
+  month = m; matchLimit = 5; data = await getMonth(m); photos = {};
   data.days.forEach((d) => d.players.forEach((p) => p.photo && (photos[p.name] = p.photo)));
   render();
 }
@@ -359,6 +360,22 @@ async function drawLeadersCollage() {
   return cv;
 }
 
+function matchCardHtml(d) {
+  const moms = d.players.filter((p) => p.mom);
+  const momHtml = moms.length
+    ? `<div class="mc-mom"><span>★ MOM:</span> ${moms.map((p) => `<b>${esc(nickOf(p))}</b>`).join(" · ")}</div>`
+    : `<div class="mc-mom muted">No MOM recorded</div>`;
+  return `<article class="card match-card" data-match="${d.date}" role="button" tabindex="0">
+    <div class="mc-top"><span class="mc-date">${dayName(d.date)}</span><span class="mc-hint">View lineup ↗</span></div>
+    <div class="mc-score">
+      <div class="mc-team mc-blue"><span>BLUE</span><b>${d.blue}</b></div>
+      <div class="mc-vs">FT</div>
+      <div class="mc-team mc-red"><b>${d.red}</b><span>RED</span></div>
+    </div>
+    ${momHtml}
+  </article>`;
+}
+
 function matches() {
   let blueWins = 0, redWins = 0, draws = 0;
   for (const d of data.days) {
@@ -384,23 +401,18 @@ function matches() {
       </div>
     </div>`;
 
-  const cards = [...data.days].reverse().map((d) => {
-    const moms = d.players.filter((p) => p.mom);
-    const momHtml = moms.length
-      ? `<div class="mc-mom"><span>★ MOM:</span> ${moms.map((p) => `<b>${esc(nickOf(p))}</b>`).join(" · ")}</div>`
-      : `<div class="mc-mom muted">No MOM recorded</div>`;
-    return `<article class="card match-card" data-match="${d.date}" role="button" tabindex="0">
-      <div class="mc-top"><span class="mc-date">${dayName(d.date)}</span><span class="mc-hint">View lineup ↗</span></div>
-      <div class="mc-score">
-        <div class="mc-team mc-blue"><span>BLUE</span><b>${d.blue}</b></div>
-        <div class="mc-vs">FT</div>
-        <div class="mc-team mc-red"><b>${d.red}</b><span>RED</span></div>
-      </div>
-      ${momHtml}
-    </article>`;
-  }).join("");
+  const allDays = [...data.days].reverse();
+  const visible = allDays.slice(0, matchLimit);
+  const remaining = allDays.length - visible.length;
 
-  return `${summary}<h3 class="sec-head">Match Results</h3><div class="matches-list">${cards || `<div class="card muted">No matches yet.</div>`}</div>`;
+  const cards = visible.map(matchCardHtml).join("");
+  const moreBtn = remaining > 0
+    ? `<div style="text-align:center;margin-top:8px">
+        <button class="btn alt" data-more-matches>Load more matches (${remaining} left)</button>
+      </div>`
+    : "";
+
+  return `${summary}<h3 class="sec-head">Match Results</h3><div class="matches-list">${cards || `<div class="card muted">No matches yet.</div>`}</div>${moreBtn}`;
 }
 
 async function gallery() {
@@ -409,6 +421,21 @@ async function gallery() {
   if (!list.length) return `<div class="card muted">No photos yet.</div>`;
   return `<div class="photos">${list.map((p) => `<figure style="margin:0"><a href="https://drive.google.com/file/d/${esc(p.driveId)}/view" target="_blank" rel="noopener">
     <img loading="lazy" src="https://drive.google.com/thumbnail?id=${esc(p.driveId)}&sz=w600" alt="${esc(p.caption)}"></a><figcaption class="muted">${esc(p.caption)}</figcaption></figure>`).join("")}</div>`;
+}
+
+const GROUND_FEE = 500, FT_FEE = 50, HT_FEE = 30;
+
+function calcDailyFund(daily, selectedDate) {
+  const idx = daily.findIndex((d) => d.date === selectedDate);
+  const cur = idx >= 0 ? daily[idx] : daily[0];
+  if (!cur) return null;
+  const { ft, ht, free } = cur.counts ?? { ft: 0, ht: 0, free: 0 };
+  const collection = ft * FT_FEE + ht * HT_FEE;
+  const surplus = collection - GROUND_FEE;
+  const prevRow = daily[idx + 1];
+  const prevBalance = prevRow ? prevRow.actual : cur.actual - surplus - cur.income + cur.expenses;
+  const inHand = cur.actual - cur.pending;
+  return { cur, ft, ht, free, collection, surplus, prevBalance, inHand };
 }
 
 async function fund() {
@@ -424,52 +451,58 @@ async function fund() {
   const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
   const sum = (l) => Math.abs(l.reduce((t, x) => t + x.balance, 0));
 
-  // Overall committee summary for selected date (defaults to latest)
   const daily = f.daily ?? [];
   if (!fundDate || !daily.some((d) => d.date === fundDate)) fundDate = daily[0]?.date ?? "";
-  const cur = daily.find((d) => d.date === fundDate);
-  const inHand = cur ? cur.actual - cur.pending : 0;
+  const info = calcDailyFund(daily, fundDate);
 
-  const overallHtml = cur ? `
+  const overallHtml = info ? `
     <section class="card fund-overall">
       <div class="fund-sec-head">
         <div>
-          <h3>🏦 Committee Fund Overview</h3>
-          <span class="muted">Income &amp; expenses reflect in actual balance</span>
+          <h3>🏦 Committee Fund</h3>
+          <span class="muted">Cash in Hand + Pending = Actual Balance</span>
         </div>
-        <button class="btn-wa" data-share-fund="overall">Share</button>
+        <button class="btn-wa" data-share-fund="overall">📤 Share Image</button>
       </div>
       <div class="fund-date-row">
         <label class="muted" for="fdate">Date:</label>
-        <select id="fdate">${daily.map((d) => `<option value="${d.date}" ${d.date === cur.date ? "selected" : ""}>${dayName(d.date)}</option>`).join("")}</select>
+        <select id="fdate">${daily.map((d) => `<option value="${d.date}" ${d.date === info.cur.date ? "selected" : ""}>${dayName(d.date)}</option>`).join("")}</select>
       </div>
+
       <div class="fund-grid">
+        <div class="fund-box">
+          <span>💵 Cash in Hand</span>
+          <b class="${info.inHand < 0 ? "red" : "green"}">${rs(info.inHand)}</b>
+          <small class="muted">Committee cash available</small>
+        </div>
+        <div class="fund-box">
+          <span>⏳ Pending Fund</span>
+          <b class="red">${absRs(info.cur.pending)}</b>
+          <small class="muted">To collect from players</small>
+        </div>
         <div class="fund-box main">
-          <span>Actual Committee Balance</span>
-          <b class="${cur.actual < 0 ? "red" : "green"}">${rs(cur.actual)}</b>
+          <span>🏦 Actual Committee Balance (Cash + Pending)</span>
+          <b class="${info.cur.actual < 0 ? "red" : "green"}">${rs(info.cur.actual)}</b>
         </div>
-        <div class="fund-box">
-          <span>Committee Cash in Hand</span>
-          <b class="${inHand < 0 ? "red" : "green"}">${rs(inHand)}</b>
-          <small class="muted">Actual − Pending</small>
+      </div>
+
+      <div class="fund-calc">
+        <div class="fc-row"><span>Previous Committee Balance</span><b>${rs(info.prevBalance)}</b></div>
+        <div class="fc-row">
+          <span>Daily Collection <small class="muted">(${info.ft} FT×₹50 + ${info.ht} HT×₹30${info.free ? ` · ${info.free} Free` : ""})</small></span>
+          <b class="green">+${absRs(info.collection)}</b>
         </div>
-        <div class="fund-box">
-          <span>Pending from Players</span>
-          <b class="red">${absRs(cur.pending)}</b>
-        </div>
-        <div class="fund-box">
-          <span>Player Advance</span>
-          <b class="green">${absRs(cur.advance)}</b>
-          <small class="muted">Not in committee balance</small>
-        </div>
-        <div class="fund-box">
-          <span>Other Income (Day)</span>
-          <b class="green">${absRs(cur.income)}</b>
-        </div>
-        <div class="fund-box">
-          <span>Expenses (Day)</span>
-          <b class="red">${absRs(cur.expenses)}</b>
-        </div>
+        <div class="fc-row"><span>Ground Fee</span><b class="red">−${absRs(GROUND_FEE)}</b></div>
+        <div class="fc-row fc-sub"><span>Daily Surplus</span><b class="${info.surplus < 0 ? "red" : "green"}">${info.surplus >= 0 ? "+" : ""}${rs(info.surplus)}</b></div>
+        ${info.cur.income ? `<div class="fc-row"><span>Other Income</span><b class="green">+${absRs(info.cur.income)}</b></div>` : ""}
+        ${info.cur.expenses ? `<div class="fc-row"><span>Other Expenses</span><b class="red">−${absRs(info.cur.expenses)}</b></div>` : ""}
+        <div class="fc-row fc-total"><span>Current Committee Balance</span><b class="${info.cur.actual < 0 ? "red" : "green"}">${rs(info.cur.actual)}</b></div>
+      </div>
+
+      <div class="fund-adv-note">
+        <span>💰 Player Advance Held Separately:</span>
+        <b class="green">${absRs(info.cur.advance)}</b>
+        <small class="muted">(Players' money — not included in committee balance)</small>
       </div>
     </section>` : "";
 
@@ -479,18 +512,158 @@ async function fund() {
     <div class="card lead">
       <div class="fund-sec-head">
         <h3>⏳ Pending to pay (${pending.length} · <span class="red">${absRs(sum(pending))}</span>)</h3>
-        <button class="btn-wa" data-share-fund="pending">Share</button>
+        <button class="btn-wa" data-share-fund="pending">📤 Share Image</button>
       </div>
       ${rows(pending, "red")}
     </div>
     <div class="card lead">
       <div class="fund-sec-head">
         <h3>💰 Paid extra / advance (${extra.length} · <span class="green">${absRs(sum(extra))}</span>)</h3>
-        <button class="btn-wa" data-share-fund="extra">Share</button>
+        <button class="btn-wa" data-share-fund="extra">📤 Share Image</button>
       </div>
       ${rows(extra, "green")}
     </div>
     ${f.asOf ? `<p class="muted" style="text-align:center">Individual balances as of ${dayName(f.asOf)}</p>` : ""}`;
+}
+
+async function drawFundImage(kind) {
+  const rs = (v) => (v < 0 ? "-₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
+  const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
+
+  const W = 900, pad = 36;
+  const rrect = (ctx, x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
+  };
+
+  const drawHeader = (ctx, subtitle) => {
+    const ban = ctx.createLinearGradient(0, 0, W, 0);
+    ban.addColorStop(0, "#125826"); ban.addColorStop(0.5, "#1f8a3b"); ban.addColorStop(1, "#125826");
+    ctx.fillStyle = ban; ctx.fillRect(0, 0, W, 114);
+    ctx.fillStyle = "#f2b705"; ctx.fillRect(0, 114, W, 5);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fff"; ctx.font = "800 36px system-ui, sans-serif";
+    ctx.fillText("MORNING BLASTERS", W / 2, 54);
+    ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.font = "600 21px system-ui, sans-serif";
+    ctx.fillText(subtitle, W / 2, 90);
+  };
+
+  if (kind === "overall") {
+    const info = calcDailyFund(fundCache.daily ?? [], fundDate);
+    if (!info) return null;
+    const rows = [
+      ["Previous Committee Balance", rs(info.prevBalance), "#e8eef3"],
+      [`Daily Collection (${info.ft} FT×₹50 + ${info.ht} HT×₹30)`, `+${absRs(info.collection)}`, "#34d399"],
+      ["Ground Fee", `-${absRs(GROUND_FEE)}`, "#f87171"],
+      ["Daily Surplus", `${info.surplus >= 0 ? "+" : ""}${rs(info.surplus)}`, info.surplus < 0 ? "#f87171" : "#34d399"],
+    ];
+    if (info.cur.income) rows.push(["Other Income", `+${absRs(info.cur.income)}`, "#34d399"]);
+    if (info.cur.expenses) rows.push(["Other Expenses", `-${absRs(info.cur.expenses)}`, "#f87171"]);
+
+    const H = 480 + rows.length * 48 + 110;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d");
+
+    ctx.fillStyle = "#0f1720"; ctx.fillRect(0, 0, W, H);
+    drawHeader(ctx, `COMMITTEE FUND  ·  ${dayName(info.cur.date).toUpperCase()}`);
+
+    // Top 2 boxes: Cash in Hand & Pending
+    const bw = (W - pad * 2 - 20) / 2;
+    const drawBox = (x, y, w, h, label, valText, color, border) => {
+      rrect(ctx, x, y, w, h, 16);
+      ctx.fillStyle = "#1a2430"; ctx.fill();
+      ctx.strokeStyle = border || "rgba(255,255,255,0.1)"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#9aa7b2"; ctx.font = "600 18px system-ui, sans-serif";
+      ctx.fillText(label, x + 22, y + 36);
+      ctx.fillStyle = color; ctx.font = "800 34px system-ui, sans-serif";
+      ctx.fillText(valText, x + 22, y + 82);
+    };
+
+    drawBox(pad, 144, bw, 106, "💵 Cash in Hand", rs(info.inHand), info.inHand < 0 ? "#f87171" : "#34d399");
+    drawBox(pad + bw + 20, 144, bw, 106, "⏳ Pending from Players", absRs(info.cur.pending), "#f87171");
+    drawBox(pad, 268, W - pad * 2, 106, "🏦 Actual Committee Balance (Cash + Pending)", rs(info.cur.actual), info.cur.actual < 0 ? "#f87171" : "#34d399", "rgba(16,185,129,0.5)");
+
+    // Daily Breakdown Card
+    let y = 396;
+    const cardH = 52 + rows.length * 48 + 56;
+    rrect(ctx, pad, y, W - pad * 2, cardH, 16);
+    ctx.fillStyle = "#1a2430"; ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.font = "700 20px system-ui, sans-serif";
+    ctx.fillText("DAILY CALCULATION", pad + 22, y + 34);
+    y += 56;
+    for (const [lbl, valTxt, col] of rows) {
+      ctx.fillStyle = "rgba(255,255,255,0.06)"; ctx.fillRect(pad + 18, y - 14, W - pad * 2 - 36, 1);
+      ctx.textAlign = "left"; ctx.fillStyle = "#cbd5e1"; ctx.font = "500 19px system-ui, sans-serif";
+      ctx.fillText(lbl, pad + 22, y + 18);
+      ctx.textAlign = "right"; ctx.fillStyle = col; ctx.font = "700 20px system-ui, sans-serif";
+      ctx.fillText(valTxt, W - pad - 22, y + 18);
+      y += 48;
+    }
+    ctx.fillStyle = "rgba(255,255,255,0.16)"; ctx.fillRect(pad + 18, y - 10, W - pad * 2 - 36, 1.5);
+    ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = "800 21px system-ui, sans-serif";
+    ctx.fillText("Current Committee Balance", pad + 22, y + 26);
+    ctx.textAlign = "right"; ctx.fillStyle = info.cur.actual < 0 ? "#f87171" : "#34d399"; ctx.font = "800 24px system-ui, sans-serif";
+    ctx.fillText(rs(info.cur.actual), W - pad - 22, y + 26);
+
+    // Advance note
+    ctx.textAlign = "center"; ctx.fillStyle = "#9aa7b2"; ctx.font = "600 18px system-ui, sans-serif";
+    ctx.fillText(`💰 Player Advance (kept separate): ${absRs(info.cur.advance)}   ·   ACM Sports Academy`, W / 2, H - 28);
+    return cv;
+  }
+
+  // Pending or Extra/Advance player list image
+  const isPend = kind === "pending";
+  const list = fundCache.items
+    .filter((x) => (isPend ? x.balance < 0 : x.balance > 0))
+    .sort((a, b) => (isPend ? a.balance - b.balance : b.balance - a.balance));
+  const total = Math.abs(list.reduce((t, x) => t + x.balance, 0));
+  const accent = isPend ? "#f87171" : "#34d399";
+  const rowH = 56;
+  const H = 170 + Math.max(list.length, 1) * rowH + 110;
+
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#0f1720"; ctx.fillRect(0, 0, W, H);
+  const asOfTxt = fundCache.asOf ? `  ·  AS OF ${dayName(fundCache.asOf).toUpperCase()}` : "";
+  drawHeader(ctx, (isPend ? "PENDING TO PAY" : "PAID EXTRA / ADVANCE") + asOfTxt);
+
+  rrect(ctx, pad, 144, W - pad * 2, Math.max(list.length, 1) * rowH + 24, 16);
+  ctx.fillStyle = "#1a2430"; ctx.fill();
+
+  let y = 160;
+  if (!list.length) {
+    ctx.textAlign = "center"; ctx.fillStyle = "#9aa7b2"; ctx.font = "600 22px system-ui, sans-serif";
+    ctx.fillText("Nobody", W / 2, y + 32);
+  } else {
+    list.forEach((x, i) => {
+      if (i > 0) { ctx.fillStyle = "rgba(255,255,255,0.07)"; ctx.fillRect(pad + 20, y, W - pad * 2 - 40, 1); }
+      ctx.textAlign = "left"; ctx.fillStyle = "#9aa7b2"; ctx.font = "700 20px system-ui, sans-serif";
+      ctx.fillText(`${i + 1}.`, pad + 24, y + 36);
+      ctx.fillStyle = "#e8eef3"; ctx.font = "600 21px system-ui, sans-serif";
+      ctx.fillText(x.name, pad + 68, y + 36);
+      ctx.textAlign = "right"; ctx.fillStyle = accent; ctx.font = "800 22px system-ui, sans-serif";
+      ctx.fillText(absRs(x.balance), W - pad - 24, y + 36);
+      y += rowH;
+    });
+  }
+
+  // Total bar
+  const ty = H - 84;
+  rrect(ctx, pad, ty, W - pad * 2, 56, 14);
+  ctx.fillStyle = isPend ? "rgba(248,113,113,0.16)" : "rgba(52,211,153,0.16)"; ctx.fill();
+  ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = "800 22px system-ui, sans-serif";
+  ctx.fillText(`TOTAL (${list.length} PLAYERS)`, pad + 24, ty + 36);
+  ctx.textAlign = "right"; ctx.fillStyle = accent; ctx.font = "800 26px system-ui, sans-serif";
+  ctx.fillText(absRs(total), W - pad - 24, ty + 36);
+
+  return cv;
+}
+
+async function shareFund(kind) {
+  if (!fundCache) return;
+  const cv = await drawFundImage(kind);
+  if (cv) await shareCanvas(cv, `fund-${kind}-${fundDate || "latest"}.jpg`);
 }
 
 function openPlayer(name) {
@@ -628,6 +801,18 @@ view.addEventListener("click", async (e) => {
   const pl = e.target.closest("[data-player]"); if (pl) return openPlayer(pl.dataset.player);
   const mc = e.target.closest("[data-match]"); if (mc) return openMatch(mc.dataset.match, mc);
   const sf = e.target.closest("[data-share-fund]"); if (sf) return shareFund(sf.dataset.shareFund);
+  const more = e.target.closest("[data-more-matches]");
+  if (more) {
+    const allDays = [...data.days].reverse();
+    const next = allDays.slice(matchLimit, matchLimit + 5);
+    matchLimit += 5;
+    const list = view.querySelector(".matches-list");
+    if (list && next.length) list.insertAdjacentHTML("beforeend", next.map(matchCardHtml).join(""));
+    const rem = allDays.length - matchLimit;
+    if (rem > 0) more.textContent = `Load more matches (${rem} left)`;
+    else more.parentElement.remove();
+    return;
+  }
   const sl = e.target.closest("[data-share-leaders]");
   if (sl) {
     sl.disabled = true; sl.textContent = "Generating…";
@@ -648,33 +833,4 @@ view.addEventListener("change", (e) => {
   if (e.target.id === "fdate") { fundDate = e.target.value; render(); }
 });
 
-function shareFund(kind) {
-  if (!fundCache) return;
-  const rs = (v) => (v < 0 ? "-₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
-  const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
 
-  if (kind === "overall") {
-    const cur = (fundCache.daily ?? []).find((d) => d.date === fundDate);
-    if (!cur) return;
-    const inHand = cur.actual - cur.pending;
-    return shareText(
-      `⚽ *Morning Blasters – Fund Summary*\n📅 ${dayName(cur.date)}\n\n` +
-      `🏦 Actual Committee Balance: *${rs(cur.actual)}*\n` +
-      `💵 Committee Cash in Hand: *${rs(inHand)}*\n` +
-      `⏳ Pending from Players: *${absRs(cur.pending)}*\n` +
-      `💰 Player Advance (held separately): *${absRs(cur.advance)}*\n` +
-      `➕ Other Income: *${absRs(cur.income)}*\n` +
-      `➖ Expenses: *${absRs(cur.expenses)}*`
-    );
-  }
-
-  const isPend = kind === "pending";
-  const list = fundCache.items
-    .filter((x) => (isPend ? x.balance < 0 : x.balance > 0))
-    .sort((a, b) => (isPend ? a.balance - b.balance : b.balance - a.balance));
-  const total = Math.abs(list.reduce((t, x) => t + x.balance, 0));
-  const title = isPend ? "⏳ *Pending Fund Payments*" : "💰 *Advance / Extra Paid*";
-  const asOf = fundCache.asOf ? `\n📅 As of ${dayName(fundCache.asOf)}` : "";
-  const lines = list.map((x, i) => `${i + 1}. ${x.name} — ${absRs(x.balance)}`).join("\n") || "None";
-  shareText(`⚽ *Morning Blasters*\n${title}${asOf}\n\n${lines}\n\n*Total: ${absRs(total)}*`);
-}

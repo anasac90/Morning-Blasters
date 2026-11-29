@@ -52,6 +52,26 @@ export async function getFund() {
   ]);
   if (error) throw error;
   if (e2) throw e2;
+
+  const dates = (daily ?? []).map((r) => r.date);
+  const countsByDate = {};
+  if (dates.length) {
+    const { data: mData } = await c
+      .from("matches")
+      .select("date,match_players(time,is_gk,position)")
+      .in("date", dates);
+    for (const m of mData ?? []) {
+      let ft = 0, ht = 0, free = 0;
+      for (const p of m.match_players ?? []) {
+        const isGk = p.is_gk || p.position === "GK" || /GK/.test(p.time ?? "");
+        if (isGk || p.time === "PART") free++;
+        else if (p.time?.startsWith("HT")) ht++;
+        else ft++;
+      }
+      countsByDate[m.date] = { ft, ht, free };
+    }
+  }
+
   const asOf = data.map((r) => r.as_of).filter(Boolean).sort().pop() ?? null;
   return {
     asOf,
@@ -63,6 +83,7 @@ export async function getFund() {
       advance: Number(r.advance),
       income: Number(r.other_income),
       expenses: Number(r.expenses),
+      counts: countsByDate[r.date] ?? { ft: 0, ht: 0, free: 0 },
     })),
   };
 }

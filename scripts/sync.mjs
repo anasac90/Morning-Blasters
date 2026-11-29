@@ -64,8 +64,10 @@ async function readDays(path) {
   // Fund: running balance of every player on the last played day (negative = pending, positive = paid extra)
   if (lastCol) {
     for (let r = FIRST_PLAYER_ROW; val(ws.getCell(r, 5)); r++) {
-      const b = val(ws.getCell(r, lastCol + 5));
-      if (typeof b === "number") balances[String(val(ws.getCell(r, 5))).trim()] = b;
+      const name = String(val(ws.getCell(r, 5))).trim();
+      const raw = val(ws.getCell(r, lastCol + 5));
+      const b = raw == null || raw === "" ? 0 : Number(raw);
+      if (!Number.isNaN(b)) balances[name] = b;
     }
   }
   return { days, balances, fundDaily, asOf: days.length ? days[days.length - 1].date : null };
@@ -92,7 +94,7 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
     continue;
   }
 
-  const fundNames = Object.keys(balances).filter((n) => balances[n] !== 0);
+  const fundNames = Object.keys(balances);
   const names = [...new Set([...days.flatMap((d) => d.players.map((p) => p.name)), ...fundNames])];
   let r = await sb.from("players").upsert(names.map((name) => ({ name })), { onConflict: "name", ignoreDuplicates: true });
   if (r.error) fail("players", r.error);
