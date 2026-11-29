@@ -9,15 +9,25 @@
 </head>
 
 <body>
-  <header>
-    <h1>⚽ Morning Blasters</h1>
-    <p>Daily 6-a-side at ACM Sports Academy</p>
-    <select id="month" aria-label="Month"></select>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="logo.png" alt="Morning Blasters Logo" class="club-logo">
+        <div class="brand-text">
+          <h1>Morning Blasters</h1>
+          <p>ACM Sports Academy</p>
+        </div>
+      </div>
+      <div class="month-wrap">
+        <label for="month" class="sr-only">Select Month</label>
+        <select id="month" aria-label="Month"></select>
+      </div>
+    </div>
   </header>
   <nav id="tabs">
-    <button data-tab="ratings" class="on">Ratings</button>
-    <button data-tab="leaders">Leaders</button>
     <button data-tab="matches">Matches</button>
+    <button data-tab="leaders">Top Players</button>
+    <button data-tab="ratings" class="on">Ratings</button>
     <button data-tab="fund">Fund</button>
     <button data-tab="gallery">Gallery</button>
   </nav>

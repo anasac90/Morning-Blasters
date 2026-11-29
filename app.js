@@ -93,17 +93,17 @@ function topThree(list, keyFn) {
   return out;
 }
 
-function leaders() {
-  const { players, minPlay } = computeMonth(data);
-  const cats = [
+function getLeaderCats() {
+  const { players } = computeMonth(data);
+  return [
     {
-      icon: "⭐", title: "Most Rated", sub: `Min ${n(minPlay)} days`, accent: "#f59e0b",
+      icon: "⭐", title: "Most Rated", sub: `Best Rated · Football Boot Winner`, accent: "#f59e0b",
       list: players.filter((p) => p.eligible).sort(byRating),
       key: (p) => p.rating.toFixed(2),
       val: (p) => p.rating.toFixed(2),
     },
     {
-      icon: "🏃", title: "Most Played", sub: "Gift winners", accent: "#10b981",
+      icon: "🏃", title: "Most Played", sub: "Gifts for Top 3 Attendance", accent: "#10b981",
       list: [...players].sort(byPlayed),
       key: (p) => n(p.played),
       val: (p) => `${n(p.played)} days`,
@@ -114,21 +114,28 @@ function leaders() {
       key: (p) => n(p.mom),
       val: (p) => `${n(p.mom)} MOM`,
     },
-    // {
-    //   icon: "✅", title: "Most Wins", sub: "Total victories", accent: "#3b82f6",
-    //   list: players.filter((p) => p.won > 0).sort((a, b) => b.won - a.won || b.played - a.played),
-    //   key: (p) => n(p.won),
-    //   val: (p) => `${n(p.won)} wins`,
-    // },
     {
-      icon: "📈", title: "Best Win Rate", sub: `Min ${n(minPlay)} days`, accent: "#8b5cf6",
+      icon: "📈", title: "Best Win Rate", sub: `Most consistent winners`, accent: "#8b5cf6",
       list: players.filter((p) => p.eligible).sort((a, b) => b.won / b.played - a.won / a.played || b.played - a.played),
       key: (p) => Math.round((p.won / p.played) * 100),
       val: (p) => `${Math.round((p.won / p.played) * 100)}%`,
     },
   ];
+}
 
-  return `<div class="leaders-grid">${cats.map((c) => {
+function leaders() {
+  const cats = getLeaderCats();
+
+  const header = `
+    <div class="fund-sec-head" style="margin:4px 2px 12px">
+      <div>
+        <h3 style="margin:0">${esc(monthOnly(month))} Top Players</h3>
+        <span class="muted" style="font-size:.82rem">Top 3 across all 4 categories</span>
+      </div>
+      <button class="btn-wa" data-share-leaders>📤 Share Image</button>
+    </div>`;
+
+  const grid = `<div class="leaders-grid">${cats.map((c) => {
     const top = topThree(c.list, c.key);
     const body = top.length
       ? top.map(({ p, rank }) => `
@@ -151,6 +158,205 @@ function leaders() {
       <div class="leader-list">${body}</div>
     </section>`;
   }).join("")}</div>`;
+
+  return header + grid;
+}
+
+async function drawLeadersCollage() {
+  const cats = getLeaderCats().map((c) => ({ ...c, top: topThree(c.list, c.key) }));
+
+  // Preload unique player photos safely so canvas never taints
+  const loadImg = (url) => new Promise((res) => {
+    if (!url) return res(null);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => res(img);
+    img.onerror = () => res(null);
+    img.src = url;
+  });
+  const names = [...new Set(cats.flatMap((c) => c.top.map((t) => t.p.name)))];
+  const imgEntries = await Promise.all(names.map(async (nm) => [nm, await loadImg(photos[nm])]));
+  const imgMap = Object.fromEntries(imgEntries);
+
+  // Layout dimensions
+  const W = 1080, pad = 36, gap = 24;
+  const cardW = (W - pad * 2 - gap) / 2;
+  const headerH = 148, footerH = 64;
+  const cardHeadH = 82, rowH = 66, rowGap = 10, cardPadB = 18;
+  const cardH = (c) => cardHeadH + Math.max(c.top.length, 1) * (rowH + rowGap) + cardPadB;
+
+  const row1H = Math.max(cardH(cats[0]), cardH(cats[1]));
+  const row2H = Math.max(cardH(cats[2]), cardH(cats[3]));
+  const H = headerH + row1H + gap + row2H + footerH;
+
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+
+  const rrect = (x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
+  };
+
+  // Background
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#0d151d");
+  bg.addColorStop(1, "#162330");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Top banner
+  const ban = ctx.createLinearGradient(0, 0, W, 0);
+  ban.addColorStop(0, "#125826");
+  ban.addColorStop(0.5, "#1f8a3b");
+  ban.addColorStop(1, "#125826");
+  ctx.fillStyle = ban;
+  ctx.fillRect(0, 0, W, 118);
+  ctx.fillStyle = "#f2b705";
+  ctx.fillRect(0, 118, W, 5);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 40px system-ui, sans-serif";
+  ctx.fillText("MORNING BLASTERS", W / 2, 56);
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  ctx.font = "600 22px system-ui, sans-serif";
+  ctx.fillText(`${monthName(month)}  ·  TOP PLAYERS`, W / 2, 94);
+
+  const ringColors = ["#f5b800", "#9ca3af", "#cd7f32"];
+
+  // Draw 2x2 cards
+  cats.forEach((c, idx) => {
+    const col = idx % 2, row = Math.floor(idx / 2);
+    const x = pad + col * (cardW + gap);
+    const y = headerH + (row === 0 ? 0 : row1H + gap);
+    const h = row === 0 ? row1H : row2H;
+
+    // Card body
+    ctx.save();
+    rrect(x, y, cardW, h, 18);
+    ctx.fillStyle = "#1a2430";
+    ctx.fill();
+    ctx.clip();
+
+    // Top accent bar & subtle header tint
+    ctx.fillStyle = c.accent;
+    ctx.fillRect(x, y, cardW, 6);
+    ctx.fillStyle = c.accent + "1f";
+    ctx.fillRect(x, y + 6, cardW, cardHeadH - 6);
+
+    // Card header text
+    ctx.textAlign = "left";
+    ctx.font = "700 28px system-ui, sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(c.icon, x + 20, y + 52);
+    ctx.font = "800 23px system-ui, sans-serif";
+    ctx.fillText(c.title, x + 62, y + 44);
+    ctx.font = "500 16px system-ui, sans-serif";
+    ctx.fillStyle = "#9aa7b2";
+    ctx.fillText(c.sub, x + 62, y + 68);
+
+    // Divider
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fillRect(x, y + cardHeadH, cardW, 1);
+
+    // Rows
+    if (!c.top.length) {
+      ctx.fillStyle = "#9aa7b2";
+      ctx.font = "500 18px system-ui, sans-serif";
+      ctx.fillText("No data yet", x + 22, y + cardHeadH + 42);
+    } else {
+      c.top.forEach(({ p, rank }, i) => {
+        const ry = y + cardHeadH + 14 + i * (rowH + rowGap);
+        const rx = x + 14, rw = cardW - 28;
+
+        // Row pill
+        rrect(rx, ry, rw, rowH, 12);
+        ctx.fillStyle = rank === 1 ? "rgba(255, 208, 0, 0.14)" : "rgba(255, 255, 255, 0.05)";
+        ctx.fill();
+        if (rank === 1) {
+          ctx.strokeStyle = "rgba(255, 208, 0, 0.4)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Medal
+        ctx.textAlign = "center";
+        ctx.font = "24px system-ui, sans-serif";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(MEDALS[rank - 1], rx + 26, ry + 41);
+
+        // Avatar
+        const ax = rx + 72, ay = ry + rowH / 2, ar = 22;
+        const img = imgMap[p.name];
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(ax, ay, ar, 0, Math.PI * 2);
+        ctx.clip();
+        if (img) {
+          const s = Math.min(img.width, img.height);
+          ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, ax - ar, ay - ar, ar * 2, ar * 2);
+        } else {
+          ctx.fillStyle = "#334155";
+          ctx.fillRect(ax - ar, ay - ar, ar * 2, ar * 2);
+          ctx.fillStyle = "#e8eef3";
+          ctx.font = "700 16px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          const ini = p.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+          ctx.fillText(ini, ax, ay + 1);
+          ctx.textBaseline = "alphabetic";
+        }
+        ctx.restore();
+
+        // Avatar ring
+        ctx.beginPath();
+        ctx.arc(ax, ay, ar, 0, Math.PI * 2);
+        ctx.strokeStyle = ringColors[rank - 1] || "#64748b";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Value pill (measure first so name never overlaps it)
+        const valText = c.val(p);
+        ctx.font = "800 17px system-ui, sans-serif";
+        const vw = Math.max(ctx.measureText(valText).width + 22, 68);
+        const vx = rx + rw - vw - 12, vy = ry + 16, vh = 34;
+        rrect(vx, vy, vw, vh, 999);
+        ctx.fillStyle = c.accent + "30";
+        ctx.fill();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(valText, vx + vw / 2, vy + 23);
+
+        // Player name (auto-truncated to fit)
+        ctx.textAlign = "left";
+        ctx.font = "600 19px system-ui, sans-serif";
+        ctx.fillStyle = "#e8eef3";
+        const maxNameW = vx - (rx + 106) - 10;
+        let label = p.name;
+        while (ctx.measureText(label).width > maxNameW && label.length > 1) {
+          label = label.slice(0, -1);
+        }
+        if (label !== p.name) label += "…";
+        ctx.fillText(label, rx + 106, ry + 39);
+      });
+    }
+    ctx.restore();
+
+    // Card outer border
+    rrect(x, y, cardW, h, 18);
+    ctx.strokeStyle = "rgba(255,255,255,0.08)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+
+  // Footer
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#9aa7b2";
+  ctx.font = "500 17px system-ui, sans-serif";
+  ctx.fillText("Daily 6-a-side  ·  ACM Sports Academy", W / 2, H - 24);
+
+  return cv;
 }
 
 function matches() {
@@ -301,7 +507,24 @@ function openPlayer(name) {
   $("#shp").onclick = async () => shareCanvas(await drawPlayerCard(p, { photo: photos[name], label: monthName(month), rank }), `${name.replace(/\s+/g, "-")}-${month}.png`);
 }
 
-function openMatch(date) {
+function openMatch(date, cardEl) {
+  const card = cardEl || document.querySelector(`[data-date="${date}"]`);
+  if (!card) return;
+
+  // If this match is already expanded, collapse it
+  const existing = card.querySelector(".md-expand");
+  if (existing) {
+    existing.remove();
+    card.classList.remove("is-open");
+    return;
+  }
+
+  // Auto-close any other expanded match
+  document.querySelectorAll(".md-expand").forEach((el) => {
+    el.closest(".is-open")?.classList.remove("is-open");
+    el.remove();
+  });
+
   const day = data.days.find((d) => d.date === date);
   if (!day) return;
   const { blue, red } = splitTeams(day);
@@ -329,56 +552,69 @@ function openMatch(date) {
       </div>`).join("")
     : `<div class="muted" style="font-size:.82rem">No substitutes</div>`;
 
-  const d = $("#pl");
-  d.className = "match-dlg";
-  d.innerHTML = `
-    <div class="md-head">
-      <div><h3>${dayName(day.date)}</h3><span class="muted">Full Match Lineup</span></div>
-      <div style="margin-top:12px;text-align:center">
-        <button class="btn-wa" id="share-lu">📤 Share Lineup (WhatsApp)</button>
-      </div>
-      <button class="md-close" id="cl" aria-label="Close">✕</button>
+  const box = document.createElement("div");
+  box.className = "md-expand";
+  box.innerHTML = `
+    <div class="md-bar">
+      <button class="btn-wa" data-share-lu>📤 Share Lineup (WhatsApp)</button>
+      <button class="md-collapse-btn" data-collapse>▲ Collapse</button>
     </div>
-    <div class="mc-score md-score">
-      <div class="mc-team mc-red"><span>RED</span><b>${day.red}</b></div>
-      <div class="mc-vs">FT</div>
-      <div class="mc-team mc-blue"><b>${day.blue}</b><span>BLUE</span></div>
-    </div>
-    <div class="md-pitch">
-      <div class="md-half red-half">
-        <div class="mp-row">${node(A.red.slots.GK, "red", "GK")}</div>
-        <div class="mp-row">${node(A.red.slots.RWB, "red", "RWB")}${node(A.red.slots.CB, "red", "CB")}${node(A.red.slots.LWB, "red", "LWB")}</div>
-        <div class="mp-row">${node(A.red.slots.RF, "red", "RF")}${node(A.red.slots.LF, "red", "LF")}</div>
+    <div class="md-body">
+      <div class="md-pitch">
+        <div class="md-half red-half">
+          <div class="mp-row">${node(A.red.slots.GK, "red", "GK")}</div>
+          <div class="mp-row">${node(A.red.slots.RWB, "red", "RWB")}${node(A.red.slots.CB, "red", "CB")}${node(A.red.slots.LWB, "red", "LWB")}</div>
+          <div class="mp-row">${node(A.red.slots.RF, "red", "RF")}${node(A.red.slots.LF, "red", "LF")}</div>
+        </div>
+        <div class="md-midline"></div>
+        <div class="md-half blue-half">
+          <div class="mp-row">${node(A.blue.slots.LF, "blue", "LF")}${node(A.blue.slots.RF, "blue", "RF")}</div>
+          <div class="mp-row">${node(A.blue.slots.LWB, "blue", "LWB")}${node(A.blue.slots.CB, "blue", "CB")}${node(A.blue.slots.RWB, "blue", "RWB")}</div>
+          <div class="mp-row">${node(A.blue.slots.GK, "blue", "GK")}</div>
+        </div>
       </div>
-      <div class="md-midline"></div>
-      <div class="md-half blue-half">
-        <div class="mp-row">${node(A.blue.slots.LF, "blue", "LF")}${node(A.blue.slots.RF, "blue", "RF")}</div>
-        <div class="mp-row">${node(A.blue.slots.LWB, "blue", "LWB")}${node(A.blue.slots.CB, "blue", "CB")}${node(A.blue.slots.RWB, "blue", "RWB")}</div>
-        <div class="mp-row">${node(A.blue.slots.GK, "blue", "GK")}</div>
+      <div class="md-side">
+        ${moms.length ? `<div class="md-sec"><h4 class="md-mom-title">★ MAN OF THE MATCH</h4>
+          <div class="md-mom-list">${moms.map((p) => `<div class="mp-sub ${blue.includes(p) ? "blue" : "red"}">${avatar(p.name)}<span class="mp-sub-name">${esc(nickOf(p))}</span><span class="mp-time">${timeTag(p)}</span></div>`).join("")}</div></div>` : ""}
+        <div class="md-subs-grid">
+          <div class="md-sec"><h4 class="red">RED SUBSTITUTES</h4>${subList(A.red.subs, "red")}</div>
+          <div class="md-sec"><h4 class="blue">BLUE SUBSTITUTES</h4>${subList(A.blue.subs, "blue")}</div>
+        </div>
       </div>
     </div>
-    ${moms.length ? `<div class="md-sec"><h4 class="md-mom-title">★ MAN OF THE MATCH</h4>
-      <div class="md-mom-list">${moms.map((p) => `<div class="mp-sub ${blue.includes(p) ? "blue" : "red"}">${avatar(p.name)}<span class="mp-sub-name">${esc(nickOf(p))}</span><span class="mp-time">${timeTag(p)}</span></div>`).join("")}</div></div>` : ""}
-    <div class="md-subs-grid">
-      <div class="md-sec"><h4 class="red">RED SUBSTITUTES</h4>${subList(A.red.subs, "red")}</div>
-      <div class="md-sec"><h4 class="blue">BLUE SUBSTITUTES</h4>${subList(A.blue.subs, "blue")}</div>
+    <div class="md-foot">
+      <button class="md-collapse-btn" data-collapse>▲ Collapse</button>
     </div>`;
-  d.showModal();
-  const btn = document.getElementById("share-lu");
-  if (btn) {
-    btn.onclick = async () => {
-      btn.disabled = true;
-      btn.textContent = "Generating…";
+
+  // Prevent clicks inside the expanded area from re-triggering the card click
+  box.addEventListener("click", (e) => e.stopPropagation());
+
+  // Collapse buttons (top and bottom)
+  box.querySelectorAll("[data-collapse]").forEach((btn) => {
+    btn.onclick = () => {
+      box.remove();
+      card.classList.remove("is-open");
+    };
+  });
+
+  // WhatsApp lineup image share
+  const shareBtn = box.querySelector("[data-share-lu]");
+  if (shareBtn) {
+    shareBtn.onclick = async () => {
+      shareBtn.disabled = true;
+      shareBtn.textContent = "Generating…";
       try {
         await shareCanvas(await drawLineup(day), `lineup-${day.date}.jpg`);
       } finally {
-        btn.disabled = false;
-        btn.textContent = "📤 Share Lineup (WhatsApp)";
+        shareBtn.disabled = false;
+        shareBtn.textContent = "📤 Share Lineup (WhatsApp)";
       }
     };
   }
-  $("#cl").onclick = () => d.close();
-  d.onclick = (e) => { if (e.target === d) d.close(); };
+
+  card.classList.add("is-open");
+  card.appendChild(box);
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 async function render() {
@@ -389,8 +625,15 @@ async function render() {
 
 view.addEventListener("click", async (e) => {
   const pl = e.target.closest("[data-player]"); if (pl) return openPlayer(pl.dataset.player);
-  const mc = e.target.closest("[data-match]"); if (mc) return openMatch(mc.dataset.match);
+  const mc = e.target.closest("[data-match]"); if (mc) return openMatch(mc.dataset.match, mc);
   const sf = e.target.closest("[data-share-fund]"); if (sf) return shareFund(sf.dataset.shareFund);
+  const sl = e.target.closest("[data-share-leaders]");
+  if (sl) {
+    sl.disabled = true; sl.textContent = "Generating…";
+    try { await shareCanvas(await drawLeadersCollage(), `top-players-${month}.jpg`); }
+    finally { sl.disabled = false; sl.textContent = "📤 Share Image"; }
+    return;
+  }
   const lu = e.target.closest("[data-lineup]");
   if (lu) { const day = data.days.find((d) => d.date === lu.dataset.lineup); shareCanvas(await drawLineup(day), `lineup-${day.date}.jpg`); }
 });

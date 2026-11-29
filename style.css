@@ -1,3 +1,6 @@
+/* =========================================================
+   1. THEME & RESET
+   ========================================================= */
 :root {
   --bg: #f4f7f4;
   --card: #fff;
@@ -8,6 +11,7 @@
   --red: #d33;
   --gold: #f2b705;
 }
+
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #10161c;
@@ -16,9 +20,11 @@
     --muted: #9aa7b2;
   }
 }
+
 * {
   box-sizing: border-box;
 }
+
 body {
   margin: 0;
   font:
@@ -27,26 +33,108 @@ body {
   background: var(--bg);
   color: var(--text);
 }
-header {
-  background: var(--green);
+
+/* =========================================================
+   2. LAYOUT & NAVIGATION
+   ========================================================= */
+.site-header {
+  background:
+    radial-gradient(
+      circle at 18% 0%,
+      rgba(255, 255, 255, 0.16),
+      transparent 45%
+    ),
+    linear-gradient(135deg, #125826 0%, #1f8a3b 55%, #166c2e 100%);
   color: #fff;
-  padding: 16px;
-  text-align: center;
+  padding: 18px 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  border-bottom: 3px solid var(--gold);
 }
-header h1 {
+
+.header-inner {
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.club-logo {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+  padding: 2px;
+  border: 2px solid var(--gold);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  flex-shrink: 0;
+}
+
+.brand-text {
+  text-align: left;
+}
+
+.site-header h1 {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  line-height: 1.15;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
-header p {
-  margin: 4px 0 10px;
-  opacity: 0.9;
+
+.site-header p {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: rgba(255, 255, 255, 0.88);
+  letter-spacing: 0.2px;
 }
-select {
-  font: inherit;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 0;
+
+.month-wrap select {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
+
+.month-wrap select:hover,
+.month-wrap select:focus {
+  background: rgba(255, 255, 255, 0.25);
+  border-color: #fff;
+  outline: none;
+}
+
+.month-wrap select option {
+  background: var(--card);
+  color: var(--text);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 nav {
   display: flex;
   position: sticky;
@@ -69,11 +157,46 @@ nav button.on {
   border-color: var(--green);
   font-weight: 700;
 }
+
 main {
   max-width: 900px;
   margin: 0 auto;
   padding: 12px;
 }
+
+footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  padding: 16px;
+}
+footer a {
+  color: var(--muted);
+}
+
+/* Stack neatly on small phones */
+@media (max-width: 540px) {
+  .header-inner {
+    flex-direction: column;
+    text-align: center;
+  }
+  .brand {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .brand-text {
+    text-align: center;
+  }
+  .club-logo {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+/* =========================================================
+   3. SHARED COMPONENTS & UTILITIES
+   ========================================================= */
 .card {
   background: var(--card);
   border-radius: 12px;
@@ -81,9 +204,104 @@ main {
   margin-bottom: 12px;
   box-shadow: 0 1px 3px #0002;
 }
+
 .scroll {
   overflow-x: auto;
 }
+
+.sec-head {
+  margin: 14px 4px 8px;
+  font-size: 1.05rem;
+  letter-spacing: 0.2px;
+}
+
+/* Text colors */
+.muted {
+  color: var(--muted);
+}
+.green {
+  color: var(--green);
+}
+.blue {
+  color: var(--blue);
+}
+.red {
+  color: var(--red);
+}
+.mom {
+  color: var(--gold);
+}
+.rating {
+  font-weight: 700;
+  color: var(--green);
+}
+
+/* Form controls & buttons */
+select {
+  font: inherit;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 0;
+}
+
+.btn {
+  background: var(--green);
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font: inherit;
+  cursor: pointer;
+  margin: 4px;
+}
+.btn.alt {
+  background: #8885;
+  color: var(--text);
+}
+
+.btn-wa {
+  border: 0;
+  background: #25d366;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-wa:active {
+  opacity: 0.85;
+}
+
+a.pl,
+.link {
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+
+details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Avatars */
+.av {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #8884;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  flex: none;
+}
+
+/* Tables */
 table {
   width: 100%;
   border-collapse: collapse;
@@ -105,121 +323,8 @@ th {
 tr + tr td {
   border-top: 1px solid #8883;
 }
-.rating {
-  font-weight: 700;
-  color: var(--green);
-}
-.muted {
-  color: var(--muted);
-}
-.podium {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.podium .card {
-  text-align: center;
-  margin: 0;
-}
-.podium b {
-  display: block;
-  font-size: 1.6rem;
-}
-.p1 {
-  border-top: 4px solid var(--gold);
-}
-.p2 {
-  border-top: 4px solid #b0b8c0;
-}
-.p3 {
-  border-top: 4px solid #c8803a;
-}
-.score {
-  font-size: 1.4rem;
-  font-weight: 700;
-}
-.blue {
-  color: var(--blue);
-}
-.red {
-  color: var(--red);
-}
-.teams {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 8px;
-}
-.teams h4 {
-  margin: 0 0 4px;
-}
-.teams li {
-  list-style: none;
-}
-.teams ul {
-  margin: 0;
-  padding: 0;
-}
-.mom {
-  color: var(--gold);
-}
-details summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.photos {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 8px;
-}
-.photos img {
-  width: 100%;
-  aspect-ratio: 4/3;
-  object-fit: cover;
-  border-radius: 10px;
-}
-footer {
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.8rem;
-  padding: 16px;
-}
-.lead h3 {
-  margin: 0 0 8px;
-}
-.lead .row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 0;
-}
-.lead .row + .row {
-  border-top: 1px solid #8883;
-}
-.lead .val {
-  margin-left: auto;
-  font-weight: 700;
-}
-.av {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #8884;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 0.85rem;
-  flex: none;
-}
-a.pl,
-.link {
-  color: inherit;
-  cursor: pointer;
-  text-decoration: underline dotted;
-}
+
+/* Player Profile Dialog */
 dialog {
   border: 0;
   border-radius: 16px;
@@ -248,25 +353,34 @@ dialog .grid b {
   display: block;
   font-size: 1.3rem;
 }
-.btn {
-  background: var(--green);
-  color: #fff;
-  border: 0;
-  border-radius: 10px;
-  padding: 10px 16px;
-  font: inherit;
-  cursor: pointer;
-  margin: 4px;
+
+/* =========================================================
+   4. RATINGS TAB & PODIUM
+   ========================================================= */
+.podium {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
 }
-.btn.alt {
-  background: #8885;
-  color: var(--text);
+.podium .card {
+  text-align: center;
+  margin: 0;
 }
-footer a {
-  color: var(--muted);
+.podium b {
+  display: block;
+  font-size: 1.6rem;
+}
+.p1 {
+  border-top: 4px solid var(--gold);
+}
+.p2 {
+  border-top: 4px solid #b0b8c0;
+}
+.p3 {
+  border-top: 4px solid #c8803a;
 }
 
-/* Ratings table heading & frozen header/player column */
 .rating-title {
   margin: 0 0 4px;
   font-size: 1.15rem;
@@ -306,25 +420,36 @@ footer a {
   z-index: 3;
 }
 
-/* Slightly larger footer text */
-footer {
-  font-size: 0.95rem;
-  line-height: 1.6;
+/* =========================================================
+   5. LEADERS TAB
+   ========================================================= */
+.lead h3 {
+  margin: 0 0 8px;
+}
+.lead .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+.lead .row + .row {
+  border-top: 1px solid #8883;
+}
+.lead .val {
+  margin-left: auto;
+  font-weight: 700;
 }
 
-/* Leaders tab – sports cards */
 .leaders-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 14px;
 }
-
 .leader-card {
   padding: 0;
   overflow: hidden;
   border-top: 4px solid var(--accent, #f59e0b);
 }
-
 .leader-head {
   display: flex;
   align-items: center;
@@ -337,18 +462,15 @@ footer {
   );
   border-bottom: 1px solid #8882;
 }
-
 .leader-icon {
   font-size: 1.5rem;
   line-height: 1;
 }
-
 .leader-head h3 {
   margin: 0;
   font-size: 1.05rem;
   letter-spacing: 0.2px;
 }
-
 .leader-sub {
   font-size: 0.78rem;
   opacity: 0.7;
@@ -360,7 +482,6 @@ footer {
   flex-direction: column;
   gap: 6px;
 }
-
 .leader-row {
   display: flex;
   align-items: center;
@@ -369,7 +490,6 @@ footer {
   border-radius: 10px;
   background: #8881;
 }
-
 .leader-row.rank-1 {
   background: linear-gradient(
     90deg,
@@ -378,14 +498,12 @@ footer {
   );
   border: 1px solid rgba(255, 208, 0, 0.35);
 }
-
 .leader-medal {
   font-size: 1.25rem;
   width: 26px;
   text-align: center;
   flex-shrink: 0;
 }
-
 .leader-av .av {
   border: 2px solid transparent;
 }
@@ -407,7 +525,6 @@ footer {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 .leader-val {
   font-weight: 800;
   font-size: 0.9rem;
@@ -418,12 +535,31 @@ footer {
   white-space: nowrap;
 }
 
-/* Matches tab – section headings & Head-to-Head card */
-.sec-head {
-  margin: 14px 4px 8px;
-  font-size: 1.05rem;
-  letter-spacing: 0.2px;
+/* =========================================================
+   6. MATCHES TAB (H2H, CARDS & EXPANDABLE LINEUP)
+   ========================================================= */
+.score {
+  font-size: 1.4rem;
+  font-weight: 700;
 }
+.teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.teams h4 {
+  margin: 0 0 4px;
+}
+.teams ul {
+  margin: 0;
+  padding: 0;
+}
+.teams li {
+  list-style: none;
+}
+
+/* Head-to-Head card */
 .h2h-card {
   padding: 14px 16px;
 }
@@ -489,6 +625,9 @@ footer {
 .match-card:active {
   transform: scale(0.99);
 }
+.match-card.is-open {
+  border: 1px solid rgba(34, 197, 94, 0.45);
+}
 .mc-top {
   display: flex;
   justify-content: space-between;
@@ -545,38 +684,50 @@ footer {
   font-weight: 800;
 }
 
-/* Lightweight Match Lineup Modal */
-dialog.match-dlg {
-  width: min(520px, 95vw);
-  max-height: 92vh;
-  overflow: auto;
-  padding: 14px;
-  border-radius: 18px;
+/* Inline expandable match lineup */
+.md-expand {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #8883;
+  cursor: default;
 }
-.md-head {
+.md-bar {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
-  margin-bottom: 10px;
-}
-.md-head h3 {
-  margin: 0;
-  font-size: 1.1rem;
-}
-.md-close {
-  border: 0;
-  background: #8883;
-  color: inherit;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  cursor: pointer;
-  font-weight: 700;
-}
-.md-score {
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 12px;
 }
+.md-collapse-btn {
+  background: #8882;
+  color: inherit;
+  border: 1px solid #8884;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.md-collapse-btn:hover {
+  background: #8884;
+}
+.md-body {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  align-items: start;
+}
+.md-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.md-foot {
+  margin-top: 12px;
+  text-align: center;
+}
 
+/* Pitch & player nodes */
 .md-pitch {
   border-radius: 14px;
   padding: 12px 6px;
@@ -628,6 +779,7 @@ dialog.match-dlg {
 .mp-slot.blue .mp-av-wrap .av {
   outline: 3px solid #3b6cff;
 }
+
 .mp-pos {
   position: absolute;
   top: -6px;
@@ -644,6 +796,7 @@ dialog.match-dlg {
 .mp-slot.blue .mp-pos {
   background: #3b6cff;
 }
+
 .mp-star {
   position: absolute;
   top: -6px;
@@ -681,8 +834,8 @@ dialog.match-dlg {
   border-radius: 999px;
 }
 
+/* MOM & Substitutes */
 .md-sec {
-  margin-top: 12px;
   padding: 10px;
   border-radius: 12px;
   background: #8881;
@@ -707,12 +860,6 @@ dialog.match-dlg {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-@media (max-width: 440px) {
-  .md-subs-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .mp-sub {
   display: flex;
   align-items: center;
@@ -752,11 +899,25 @@ dialog.match-dlg {
   color: inherit;
 }
 
-/* Fund tab */
-.green {
-  color: var(--green);
+@media (max-width: 440px) {
+  .md-subs-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
+@media (min-width: 768px) {
+  .md-body {
+    grid-template-columns: minmax(320px, 1.15fr) 1fr;
+    gap: 18px;
+  }
+  .md-foot {
+    display: none;
+  }
+}
+
+/* =========================================================
+   7. FUND TAB
+   ========================================================= */
 .fund-sec-head {
   display: flex;
   justify-content: space-between;
@@ -768,22 +929,6 @@ dialog.match-dlg {
   margin: 0;
   font-size: 1rem;
 }
-
-.btn-wa {
-  border: 0;
-  background: #25d366;
-  color: #fff;
-  font-weight: 700;
-  font-size: 0.78rem;
-  padding: 6px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.btn-wa:active {
-  opacity: 0.85;
-}
-
 .fund-date-row {
   display: flex;
   align-items: center;
@@ -798,7 +943,6 @@ dialog.match-dlg {
   color: var(--text);
   font: inherit;
 }
-
 .fund-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -835,4 +979,19 @@ dialog.match-dlg {
 }
 .fund-box small {
   font-size: 0.7rem;
+}
+
+/* =========================================================
+   8. PHOTOS TAB
+   ========================================================= */
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+.photos img {
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+  border-radius: 10px;
 }
