@@ -186,9 +186,22 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
 
   // Fund snapshot – only if this file is not older than what is already stored
   const { data: latest } = await sb.from("fund").select("as_of").order("as_of", { ascending: false }).limit(1);
-  if (latest?.[0]?.as_of && latest[0].as_of > asOf) { console.log(`  (fund skipped: database already has newer balances from ${latest[0].as_of})`); continue; }
-  const fundRows = names.filter((n) => n in balances).map((n) => ({ player_id: id[n], balance: balances[n], as_of: asOf, updated_at: new Date().toISOString() }));
-  const f = await sb.from("fund").upsert(fundRows, { onConflict: "player_id" });
-  if (f.error) fail("fund", f.error);
+  if (latest?.[0]?.as_of && latest[0].as_of > asOf) {
+    console.log(`  (fund skipped: database already has newer balances from ${latest[0].as_of})`);
+    continue;
+  }
+
+  // Clear old/stale rows so removed or renamed players don't linger
+  const delF = await sb.from("fund").delete().not("player_id", "is", null);
+  if (delF.error) fail("clear old fund", delF.error);
+
+  const fundRows = names
+    .filter((n) => balances[n] && balances[n] !== 0)
+    .map((n) => ({ player_id: id[n], balance: balances[n], as_of: asOf, updated_at: new Date().toISOString() }));
+
+  if (fundRows.length) {
+    const f = await sb.from("fund").insert(fundRows);
+    if (f.error) fail("fund", f.error);
+  }
   console.log(`  ✔ fund updated for ${fundRows.length} players (as of ${asOf})`);
 }
