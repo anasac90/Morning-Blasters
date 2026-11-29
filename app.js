@@ -11,7 +11,7 @@ const monthOnly = (m) => new Date(m + "-01").toLocaleString("en", { month: "long
 const dayName = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const MEDALS = ["🥇", "🥈", "🥉"];
 
-let data = null, tab = "ratings", photos = {}, month = "";
+let data = null, tab = "matches", photos = {}, month = "";
 
 let fundCache = null, fundDate = "";
 

@@ -1,21 +1,90 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin – Morning Blasters</title>
   <link rel="stylesheet" href="style.css">
   <style>
-    input,select,button{font:inherit}input[type=text],input[type=email],input[type=password],input[type=date],input[type=number],select{padding:7px;border-radius:8px;border:1px solid #8886;background:var(--card);color:var(--text)}
-    .rowf{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
-    td,th{text-align:left!important}canvas{max-width:100%;height:auto;border-radius:10px}
-    #log{white-space:pre-wrap;font-size:.85rem}
-    .pick{padding:8px 10px;cursor:pointer;border-radius:8px;display:flex;justify-content:space-between;gap:10px}.pick:hover{background:#8883}.pick.off{opacity:.45;cursor:default}
+    input,
+    select,
+    button {
+      font: inherit
+    }
+
+    input[type=text],
+    input[type=email],
+    input[type=password],
+    input[type=date],
+    input[type=number],
+    select {
+      padding: 7px;
+      border-radius: 8px;
+      border: 1px solid #8886;
+      background: var(--card);
+      color: var(--text)
+    }
+
+    .rowf {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: 8px 0
+    }
+
+    td,
+    th {
+      text-align: left !important
+    }
+
+    canvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: 10px
+    }
+
+    #log {
+      white-space: pre-wrap;
+      font-size: .85rem
+    }
+
+    .pick {
+      padding: 8px 10px;
+      cursor: pointer;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px
+    }
+
+    .pick:hover {
+      background: #8883
+    }
+
+    .pick.off {
+      opacity: .45;
+      cursor: default
+    }
   </style>
 </head>
+
 <body>
-  <header><h1>⚽ Admin</h1><p><a href="index.html" style="color:#fff">← Back to site</a></p></header>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="logo.png" alt="Morning Blasters Logo" class="club-logo">
+        <div class="brand-text">
+          <h1>Morning Blasters</h1>
+          <p>Admin Panel · ACM Sports Academy</p>
+        </div>
+      </div>
+      <a href="index.html" class="back-pill">← Back to site</a>
+    </div>
+  </header>
   <main id="app"></main>
   <script type="module" src="admin.js?v=6"></script>
 </body>
+
 </html>
