@@ -96,20 +96,80 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
   const names = [...new Set([...days.flatMap((d) => d.players.map((p) => p.name)), ...fundNames])];
   let r = await sb.from("players").upsert(names.map((name) => ({ name })), { onConflict: "name", ignoreDuplicates: true });
   if (r.error) fail("players", r.error);
-  const { data: pl, error: e1 } = await sb.from("players").select("id,name").in("name", names);
+
+  const { data: pl, error: e1 } = await sb.from("players").select("id,name,position").in("name", names);
   if (e1) fail("players", e1);
   const id = Object.fromEntries(pl.map((p) => [p.name, p.id]));
+  const defaultPos = Object.fromEntries(pl.map((p) => [p.name, p.position]));
+
+
 
   r = await sb.from("matches").upsert(days.map((d) => ({ date: d.date, blue_score: d.blue, red_score: d.red })), { onConflict: "date" }).select("id,date");
   if (r.error) fail("matches", r.error);
   const mid = Object.fromEntries(r.data.map((x) => [x.date, x.id]));
 
-  const del = await sb.from("match_players").delete().in("match_id", r.data.map((x) => x.id));
+  const matchIds = r.data.map((x) => x.id);
+
+  // Preserve manually set Role (is_sub), Position, and Short (PART) rows before replacing
+  const { data: existing, error: eOld } = await sb
+    .from("match_players")
+    .select("match_id,player_id,team,time,is_gk,mom,position,is_sub")
+    .in("match_id", matchIds);
+  if (eOld) fail("read existing match_players", eOld);
+
+  const prevExact = new Map();
+  const prevByPlayer = new Map();
+  const partRows = [];
+  for (const ex of existing ?? []) {
+    if (ex.time === "PART") partRows.push(ex);
+    const saved = { position: ex.position, is_sub: ex.is_sub };
+    prevExact.set(`${ex.match_id}|${ex.player_id}|${ex.team}`, saved);
+    if (!prevByPlayer.has(`${ex.match_id}|${ex.player_id}`)) {
+      prevByPlayer.set(`${ex.match_id}|${ex.player_id}`, saved);
+    }
+  }
+
+  const del = await sb.from("match_players").delete().in("match_id", matchIds);
   if (del.error) fail("clear old rows", del.error);
+
+  const seen = new Set();
   const rows = days.flatMap((d) => d.players.map((p, i) => {
     const draw = d.blue === d.red, blue = draw ? i % 2 === 0 : (p.result === "WON") === (d.blue > d.red);
-    return { match_id: mid[d.date], player_id: id[p.name], team: blue ? "blue" : "red", time: /^HT/.test(p.time) ? "HT" : "FT", is_gk: /GK/.test(p.time), mom: p.mom };
+    const match_id = mid[d.date], player_id = id[p.name], team = blue ? "blue" : "red";
+    const is_gk = /GK/.test(p.time);
+    const key = `${match_id}|${player_id}|${team}`;
+    seen.add(key);
+    const old = prevExact.get(key) ?? prevByPlayer.get(`${match_id}|${player_id}`);
+    return {
+      match_id,
+      player_id,
+      team,
+      time: /^HT/.test(p.time) ? "HT" : "FT",
+      is_gk,
+      mom: p.mom,
+      position: old?.position ?? (is_gk ? "GK" : defaultPos[p.name] ?? null),
+      is_sub: old?.is_sub ?? false,
+    };
   }));
+
+  // Keep any Short (PART) entries not already present in Excel
+  for (const ex of partRows) {
+    const key = `${ex.match_id}|${ex.player_id}|${ex.team}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      rows.push({
+        match_id: ex.match_id,
+        player_id: ex.player_id,
+        team: ex.team,
+        time: "PART",
+        is_gk: ex.is_gk,
+        mom: ex.mom,
+        position: ex.position,
+        is_sub: ex.is_sub,
+      });
+    }
+  }
+
   const ins = await sb.from("match_players").insert(rows);
   if (ins.error) fail("entries", ins.error);
   console.log(`  ✔ synced ${days.length} days`);

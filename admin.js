@@ -63,12 +63,12 @@ function playersPane() {
     const { error } = await c.from("players").insert({ name, nickname: name }); if (error) return alert(error.message);
     await loadPlayers(); playersPane();
   };
-  const upd = async (id, patch) => { const { error } = await c.from("players").update(patch).eq("id", id); if (error) alert(error.message); };
-  document.querySelectorAll("[data-rename]").forEach((i) => (i.onchange = () => upd(i.dataset.rename, { name: i.value.trim() })));
-  document.querySelectorAll("[data-nick]").forEach((i) => (i.onchange = () => {
-    const p = players.find((x) => x.id === i.dataset.nick); const v = i.value.trim() || p.name;
-    i.value = v; upd(p.id, { nickname: v });
-  }));
+  const upd = async (id, patch) => {
+    const { error } = await c.from("players").update(patch).eq("id", id);
+    if (error) return alert(error.message);
+    const p = pById(id);
+    if (p) Object.assign(p, patch);
+  };
   document.querySelectorAll("[data-pos]").forEach((i) => (i.onchange = () => upd(i.dataset.pos, { position: i.value || null })));
   document.querySelectorAll("[data-active]").forEach((i) => (i.onchange = () => upd(i.dataset.active, { active: i.checked })));
   document.querySelectorAll("[data-photo]").forEach((i) => (i.onchange = async () => {
@@ -213,8 +213,15 @@ async function loadDay() {
   const { data } = await c.from("matches").select("id,blue_score,red_score,match_players(player_id,team,time,mom,position,is_sub)").eq("date", date).maybeSingle();
   sel = []; if (!data) { $("#bs").value = 0; $("#rs").value = 0; say("No match on this date yet – add the players."); return drawTable(); }
   $("#bs").value = data.blue_score; $("#rs").value = data.red_score;
-  sel = data.match_players.map((r) => ({ uid: ++uid, id: r.player_id, team: r.team, time: r.time, pos: r.position || "", sub: r.is_sub, mom: r.mom }));
-  say("Loaded."); drawTable();
+  sel = data.match_players.map((r) => ({
+    uid: ++uid,
+    id: r.player_id,
+    team: r.team,
+    time: r.time,
+    pos: r.position || pById(r.player_id)?.position || "",
+    sub: r.is_sub,
+    mom: r.mom,
+  }));
 }
 function check(rows) {
   for (const team of ["blue", "red"]) {
@@ -238,11 +245,17 @@ async function save() {
   await Promise.all(rows.filter((s) => s.pos && !s.sub).map((s) => c.from("players").update({ position: s.pos }).eq("id", s.id)));
   await loadPlayers();
   say(`Saved ${rows.length} players ✔`);
+  // remember any changed position for next time
+  const posUpdates = rows.filter((s) => s.pos && s.pos !== pById(s.id)?.position);
+  await Promise.all(posUpdates.map((s) => c.from("players").update({ position: s.pos }).eq("id", s.id)));
+  await loadPlayers();
 }
 function dayObj() {
   const rows = sel; if (!rows.length) { say("Add players first."); return null; }
-  return { date: $("#dt").value, blue: +$("#bs").value, red: +$("#rs").value,
-    players: rows.map((s) => { const p = pById(s.id); return { name: p.name, nick: nm(p), photo: p.photo_url, team: s.team, time: s.time, position: s.pos, sub: s.sub, gk: s.pos === "GK", mom: s.mom }; }) };
+  return {
+    date: $("#dt").value, blue: +$("#bs").value, red: +$("#rs").value,
+    players: rows.map((s) => { const p = pById(s.id); return { name: p.name, nick: nm(p), photo: p.photo_url, team: s.team, time: s.time, position: s.pos, sub: s.sub, gk: s.pos === "GK", mom: s.mom }; })
+  };
 }
 async function preview() {
   const d = dayObj(); if (!d) return;
