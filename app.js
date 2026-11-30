@@ -610,7 +610,7 @@ async function drawFundImage(kind) {
     const ctx = cv.getContext("2d");
 
     ctx.fillStyle = "#0f1720"; ctx.fillRect(0, 0, W, H);
-    drawHeader(ctx, `COMMITTEE FUND  ·  ${dayName(info.cur.date).toUpperCase()}`);
+    drawHeader(ctx, `COMMITTEE FUND DETAILS ·  ${dayName(info.cur.date).toUpperCase()}`);
 
     const bw = (W - pad * 2 - 20) / 2;
     const drawBox = (x, y, w, h, label, valText, color, border) => {
