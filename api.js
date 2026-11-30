@@ -63,11 +63,13 @@ export async function getFund() {
     for (const m of mData ?? []) {
       let ft = 0, ht = 0, free = 0;
       for (const p of m.match_players ?? []) {
-        const isGkHt = /GK\s*\+\s*HT/i.test(p.time ?? "");
-        const isGk = p.is_gk || p.position === "GK" || /GK/i.test(p.time ?? "");
+        const t = p.time ?? "";
+        const isGkHt = /GK\s*\+\s*HT/i.test(t);
+        const isHtGk = !isGkHt && /HT/i.test(t) && /GK/i.test(t);
+        const isGk = p.is_gk || p.position === "GK" || /GK/i.test(t);
         if (isGkHt) ht++;
-        else if (isGk || p.time === "PART") free++;
-        else if (p.time?.startsWith("HT")) ht++;
+        else if (isHtGk || isGk || t === "PART") free++;
+        else if (t.startsWith("HT")) ht++;
         else ft++;
       }
       countsByDate[m.date] = { ft, ht, free };

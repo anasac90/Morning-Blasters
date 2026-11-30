@@ -139,17 +139,25 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
     const draw = d.blue === d.red, blue = draw ? i % 2 === 0 : (p.result === "WON") === (d.blue > d.red);
     const match_id = mid[d.date], player_id = id[p.name], team = blue ? "blue" : "red";
     const is_gk_ht = /GK\s*\+\s*HT/i.test(p.time);
-    const is_full_gk = !is_gk_ht && /GK/i.test(p.time);
+    const is_ht_gk = !is_gk_ht && /HT/i.test(p.time) && /GK/i.test(p.time);
+    const is_full_gk = !is_gk_ht && !is_ht_gk && /GK/i.test(p.time);
     const key = `${match_id}|${player_id}|${team}`;
     seen.add(key);
     const old = prevExact.get(key) ?? prevByPlayer.get(`${match_id}|${player_id}`);
-    const position = old?.position || (is_full_gk ? "GK" : defaultPos[p.name] || "");
+    const position = old?.position || (is_full_gk || is_ht_gk ? "GK" : defaultPos[p.name] || "");
+    const time = is_gk_ht
+      ? "GK + HT"
+      : is_ht_gk
+        ? "HT (GK)"
+        : /^HT/i.test(p.time)
+          ? "HT"
+          : "FT";
     return {
       match_id,
       player_id,
       team,
-      time: is_gk_ht ? "GK + HT" : /^HT/i.test(p.time) ? "HT" : "FT",
-      is_gk: is_full_gk || position === "GK",
+      time,
+      is_gk: is_full_gk || is_ht_gk || position === "GK",
       mom: p.mom,
       position,
       is_sub: old?.is_sub ?? false,

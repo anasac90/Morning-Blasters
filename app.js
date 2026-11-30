@@ -30,10 +30,12 @@ const avatar = (name) => photos[name]
 const plink = (name) => `<a class="pl" data-player="${esc(name)}">${esc(name)}</a>`;
 const nickOf = (p) => p.nick || p.name;
 const timeTag = (p) => {
-  if (p.time === "PART") return "";
-  if (/GK\s*\+\s*HT/i.test(p.time ?? "")) return "GK+HT 🧤";
-  const t = p.time?.startsWith("HT") ? "HT" : "FT";
-  return `${t}${p.gk || /\(GK\)/i.test(p.time ?? "") ? " 🧤" : ""}`;
+  const t = p.time ?? "";
+  if (t === "PART") return "";
+  if (/GK\s*\+\s*HT/i.test(t)) return "GK+HT 🧤";
+  if (/HT/i.test(t) && /GK/i.test(t)) return "HT 🧤";
+  const label = t.startsWith("HT") ? "HT" : "FT";
+  return `${label}${p.gk || /\(GK\)/i.test(t) ? " 🧤" : ""}`;
 };
 
 const POS_LIST = ["GK", "LWB", "CB", "RWB", "LF", "RF"];

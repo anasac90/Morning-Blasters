@@ -287,9 +287,9 @@ async function addFromInput() {
 function matchFee(time, pos) {
   if (!time || time === "PART") return 0;
   if (/GK\s*\+\s*HT/i.test(time)) return FEES.HT ?? 30;
-  if (pos === "GK" || /\(GK\)/i.test(time)) return 0;
+  if (/\(GK\)/i.test(time) || pos === "GK") return 0;
   if (/^HT/i.test(time)) return FEES.HT ?? 30;
-  return FEES.FT ?? 50;
+  return FEES[time] ?? 0;
 }
 
 function drawTable() {
@@ -304,6 +304,7 @@ function drawTable() {
             <option value="FT" ${s.time === "FT" ? "selected" : ""}>FT</option>
             <option value="HT" ${s.time === "HT" ? "selected" : ""}>HT</option>
             <option value="FT (GK)" ${s.time === "FT (GK)" ? "selected" : ""}>FT (GK)</option>
+            <option value="HT (GK)" ${s.time === "HT (GK)" ? "selected" : ""}>HT (GK)</option>
             <option value="GK + HT" ${isGkHt ? "selected" : ""}>GK + HT</option>
             <option value="PART" ${s.time === "PART" ? "selected" : ""}>Short</option>
         </select></td>
@@ -328,7 +329,8 @@ function drawTable() {
 function summary() {
   const n = (f) => sel.filter(f).length;
   const isGkHt = (s) => /GK\s*\+\s*HT/i.test(s.time);
-  const gk = n((s) => s.pos === "GK" && !isGkHt(s) && s.time !== "PART");
+  const isHtGk = (s) => !isGkHt(s) && /\(GK\)/i.test(s.time) && /^HT/i.test(s.time);
+  const gk = n((s) => (s.pos === "GK" || isHtGk(s)) && !isGkHt(s) && s.time !== "PART");
   const ft = n((s) => s.time === "FT" && s.pos !== "GK");
   const ht = n((s) => (s.time === "HT" && s.pos !== "GK") || isGkHt(s));
   const part = n((s) => s.time === "PART");
