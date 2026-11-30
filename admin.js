@@ -36,14 +36,14 @@ async function loadPlayers() {
 
 function shell() {
   app.innerHTML = `<nav id="tabs" style="position:static;margin-bottom:12px;border-radius:12px;overflow:hidden">
-    <button data-t="match">Daily match</button><button data-tab="gallery">Gallery</button><button data-t="players">Players</button><button data-t="fund">Fund</button><button data-t="import">Import history</button><button id="out">Log out</button></nav><div id="pane"></div>`;
+    <button data-t="match">Daily match</button><button data-t="gallery">Gallery</button><button data-t="players">Players</button><button data-t="fund">Fund</button><button data-t="import">Import history</button><button id="out">Log out</button></nav><div id="pane"></div>`;
   $("#out").onclick = logout;
   document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; pane(); }));
   pane();
 }
 function pane() {
   document.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
-  ({ match: matchPane, players: playersPane, fund: fundPane, import: importPane })[tab]();
+  ({ match: matchPane, gallery: galleryPane, players: playersPane, fund: fundPane, import: importPane })[tab]();
 }
 
 /* ---------- Players ---------- */
@@ -90,11 +90,6 @@ function playersPane() {
 
   document.querySelectorAll("[data-pos]").forEach((s) => (s.onchange = async () => {
     await upd(s.dataset.pos, { position: s.value || null });
-  }));
-
-  document.querySelectorAll("[data-active]").forEach((cb) => (cb.onchange = async () => {
-    await upd(cb.dataset.active, { active: cb.checked });
-    playersPane();
   }));
 
   document.querySelectorAll("[data-photo]").forEach((i) => (i.onchange = async () => {

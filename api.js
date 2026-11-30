@@ -95,7 +95,8 @@ export async function getFund() {
 }
 
 export async function getGallery() {
-  const { data, error } = await sb
+  const client = await sb();
+  const { data, error } = await client
     .from("gallery_photos")
     .select("*")
     .order("created_at", { ascending: false });
