@@ -503,16 +503,16 @@ async function fund() {
           <b class="green">+${absRs(info.collection)}</b>
         </div>
         <div class="fc-row"><span>Ground Fee</span><b class="red">−${absRs(GROUND_FEE)}</b></div>
-        <div class="fc-row fc-sub"><span>Daily Surplus</span><b class="${info.surplus < 0 ? "red" : "green"}">${info.surplus >= 0 ? "+" : ""}${rs(info.surplus)}</b></div>
+        <div class="fc-row fc-sub"><span>Daily Balance</span><b class="${info.surplus < 0 ? "red" : "green"}">${info.surplus >= 0 ? "+" : ""}${rs(info.surplus)}</b></div>
         ${info.cur.income ? `<div class="fc-row"><span>Other Income</span><b class="green">+${absRs(info.cur.income)}</b></div>` : ""}
         ${info.cur.expenses ? `<div class="fc-row"><span>Other Expenses</span><b class="red">−${absRs(info.cur.expenses)}</b></div>` : ""}
         <div class="fc-row fc-total"><span>Current Committee Balance</span><b class="${info.cur.actual < 0 ? "red" : "green"}">${rs(info.cur.actual)}</b></div>
       </div>
 
       <div class="fund-adv-note">
-        <span>💰 Player Advance Held Separately:</span>
+        <span>💰 Players' Extra Money:</span>
         <b class="green">${absRs(info.cur.advance)}</b>
-        <small class="muted">(Players' money — not included in committee balance)</small>
+        <small class="muted">(Players' extra money — not included in committee balance)</small>
       </div>
     </section>` : "";
 
@@ -600,7 +600,7 @@ async function drawFundImage(kind) {
       ["Previous Committee Balance", rs(info.prevBalance), "#e8eef3"],
       [`Daily Collection (${info.ft} FT×₹50 + ${info.ht} HT×₹30)`, `+${absRs(info.collection)}`, "#34d399"],
       ["Ground Fee", `-${absRs(GROUND_FEE)}`, "#f87171"],
-      ["Daily Surplus", `${info.surplus >= 0 ? "+" : ""}${rs(info.surplus)}`, info.surplus < 0 ? "#f87171" : "#34d399"],
+      ["Daily Balance", `${info.surplus >= 0 ? "+" : ""}${rs(info.surplus)}`, info.surplus < 0 ? "#f87171" : "#34d399"],
     ];
     if (info.cur.income) rows.push(["Other Income", `+${absRs(info.cur.income)}`, "#34d399"]);
     if (info.cur.expenses) rows.push(["Other Expenses", `-${absRs(info.cur.expenses)}`, "#f87171"]);
@@ -649,8 +649,37 @@ async function drawFundImage(kind) {
     ctx.textAlign = "right"; ctx.fillStyle = info.cur.actual < 0 ? "#f87171" : "#34d399"; ctx.font = "800 24px system-ui, sans-serif";
     ctx.fillText(rs(info.cur.actual), W - pad - 22, y + 26);
 
-    ctx.textAlign = "center"; ctx.fillStyle = "#9aa7b2"; ctx.font = "600 18px system-ui, sans-serif";
-    ctx.fillText(`💰 Player Advance (kept separate): ${absRs(info.cur.advance)}   ·   ACM Sports Academy`, W / 2, H - 28);
+    const prefix = "💰 Players' Extra Money (kept separate): ";
+    const amount = absRs(info.cur.advance);
+    const suffix = "   ·   ACM Sports Academy";
+    const fy = H - 28;
+
+    ctx.save();
+    ctx.textAlign = "left";
+    ctx.font = "600 18px system-ui, sans-serif";
+    const prefixW = ctx.measureText(prefix).width;
+
+    ctx.font = "800 19px system-ui, sans-serif";
+    const amountW = ctx.measureText(amount).width;
+
+    ctx.font = "600 18px system-ui, sans-serif";
+    const suffixW = ctx.measureText(suffix).width;
+
+    let fx = W / 2 - (prefixW + amountW + suffixW) / 2;
+
+    ctx.fillStyle = "#9aa7b2";
+    ctx.fillText(prefix, fx, fy);
+    fx += prefixW;
+
+    ctx.fillStyle = "#34d399";
+    ctx.font = "800 19px system-ui, sans-serif";
+    ctx.fillText(amount, fx, fy);
+    fx += amountW;
+
+    ctx.fillStyle = "#9aa7b2";
+    ctx.font = "600 18px system-ui, sans-serif";
+    ctx.fillText(suffix, fx, fy);
+    ctx.restore();
     return cv;
   }
 
