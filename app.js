@@ -887,6 +887,11 @@ function openMatch(date, cardEl) {
     };
   }
 
+  async function render() {
+    document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+    view.innerHTML = await ({ ratings, leaders, matches, gallery, fund }[tab])();
+  }
+
   card.classList.add("is-open");
   card.appendChild(box);
   // Trigger smooth expand on next frame
