@@ -67,6 +67,13 @@ function playersPane() {
     await loadPlayers(); playersPane();
   };
 
+  const upd = async (id, patch) => {
+    const { error } = await c.from("players").update(patch).eq("id", id);
+    if (error) return alert(error.message);
+    const p = pById(id);
+    if (p) Object.assign(p, patch);
+  };
+
   document.querySelectorAll("[data-active]").forEach((cb) => {
     cb.onchange = async () => {
       const id = cb.dataset.active;
@@ -76,12 +83,19 @@ function playersPane() {
     };
   });
 
-  const upd = async (id, patch) => {
-    const { error } = await c.from("players").update(patch).eq("id", id);
-    if (error) return alert(error.message);
-    const p = pById(id);
-    if (p) Object.assign(p, patch);
-  };
+  document.querySelectorAll("[data-nick]").forEach((i) => (i.onchange = async () => {
+    const nickname = i.value.trim();
+    await upd(i.dataset.nick, { nickname: nickname || null });
+  }));
+
+  document.querySelectorAll("[data-pos]").forEach((s) => (s.onchange = async () => {
+    await upd(s.dataset.pos, { position: s.value || null });
+  }));
+
+  document.querySelectorAll("[data-active]").forEach((cb) => (cb.onchange = async () => {
+    await upd(cb.dataset.active, { active: cb.checked });
+    playersPane();
+  }));
 
   document.querySelectorAll("[data-photo]").forEach((i) => (i.onchange = async () => {
     const f = i.files[0]; if (!f) return;
