@@ -138,7 +138,8 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
   const rows = days.flatMap((d) => d.players.map((p, i) => {
     const draw = d.blue === d.red, blue = draw ? i % 2 === 0 : (p.result === "WON") === (d.blue > d.red);
     const match_id = mid[d.date], player_id = id[p.name], team = blue ? "blue" : "red";
-    const is_gk = /GK/.test(p.time);
+    const is_gk_ht = /GK\s*\+\s*HT/i.test(p.time);
+    const is_gk = /GK/i.test(p.time);
     const key = `${match_id}|${player_id}|${team}`;
     seen.add(key);
     const old = prevExact.get(key) ?? prevByPlayer.get(`${match_id}|${player_id}`);
@@ -146,10 +147,10 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
       match_id,
       player_id,
       team,
-      time: /^HT/.test(p.time) ? "HT" : "FT",
+      time: is_gk_ht ? "GK + HT" : /^HT/i.test(p.time) ? "HT" : "FT",
       is_gk,
       mom: p.mom,
-      position: old?.position ?? (is_gk ? "GK" : defaultPos[p.name] ?? null),
+      position: old?.position ?? (is_gk ? "GK" : defaultPos[p.name] ?? ""),
       is_sub: old?.is_sub ?? false,
     };
   }));

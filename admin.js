@@ -291,7 +291,12 @@ function drawTable() {
       const p = pById(s.id), fee = feeFor(s.time, s.pos);
       return `<tr data-u="${s.uid}"><td class="${s.team}">${esc(nm(p))}</td>
         <td><select data-k="team"><option value="blue" ${s.team === "blue" ? "selected" : ""}>Blue</option><option value="red" ${s.team === "red" ? "selected" : ""}>Red</option></select></td>
-        <td><select data-k="time"><option value="FT" ${s.time === "FT" ? "selected" : ""}>FT (45+ min)</option><option value="HT" ${s.time === "HT" ? "selected" : ""}>HT (15+ min)</option><option value="PART" ${s.time === "PART" ? "selected" : ""}>Short (&lt;15 min)</option></select></td>
+        <td><select data-k="time">
+            <option value="FT">FT</option>
+            <option value="HT">HT</option>
+            <option value="GK + HT">GK + HT</option>
+            <option value="PART">Short</option>
+        </select></td>
         <td><select data-k="sub"><option value="0">Starting</option><option value="1" ${s.sub ? "selected" : ""}>SUB</option></select></td>
         <td><select data-k="pos">${posOpts(s.pos)}</select></td>
         <td><input type="checkbox" data-k="mom" ${s.mom ? "checked" : ""}></td>

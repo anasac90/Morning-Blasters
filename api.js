@@ -63,8 +63,10 @@ export async function getFund() {
     for (const m of mData ?? []) {
       let ft = 0, ht = 0, free = 0;
       for (const p of m.match_players ?? []) {
-        const isGk = p.is_gk || p.position === "GK" || /GK/.test(p.time ?? "");
-        if (isGk || p.time === "PART") free++;
+        const isGkHt = /GK\s*\+\s*HT/i.test(p.time ?? "");
+        const isGk = p.is_gk || p.position === "GK" || /GK/i.test(p.time ?? "");
+        if (isGkHt) ht++;
+        else if (isGk || p.time === "PART") free++;
         else if (p.time?.startsWith("HT")) ht++;
         else ft++;
       }

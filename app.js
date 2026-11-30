@@ -30,9 +30,11 @@ const avatar = (name) => photos[name]
 const plink = (name) => `<a class="pl" data-player="${esc(name)}">${esc(name)}</a>`;
 const nickOf = (p) => p.nick || p.name;
 const timeTag = (p) => {
+  if (/GK\s*\+\s*HT/i.test(p.time ?? "")) return "GK+HT 🧤";
   const t = p.time === "PART" ? "Short" : p.time?.startsWith("HT") ? "HT" : "FT";
-  return `${t}${p.gk || /GK/.test(p.time ?? "") ? " 🧤" : ""}`;
+  return `${t}${p.gk || /GK/i.test(p.time ?? "") ? " 🧤" : ""}`;
 };
+
 const POS_LIST = ["GK", "LWB", "CB", "RWB", "LF", "RF"];
 function assignSlots(list) {
   const slots = {}, subs = [], rest = [];
@@ -57,15 +59,18 @@ function ratings() {
   const rated = players.filter((p) => p.eligible).sort(byRating);
   const unrated = players.filter((p) => !p.eligible).sort(byPlayed);
 
-  const rows = rated.map((p, i) => `<tr><td>${i + 1}</td><td>${plink(p.name)}</td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td>
+  const rows = rated.map((p, i) => `<tr><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${plink(p.name)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td>
     <td>${p.performance.toFixed(2)}</td><td>${p.attendance.toFixed(2)}</td><td>${p.momScore.toFixed(2)}</td><td>−${p.failure.toFixed(2)}</td><td class="rating">${p.rating.toFixed(2)}</td></tr>`).join("");
 
   const podium = rated.slice(0, 3).map((p, i) => `<div class="card p${i + 1}">${MEDALS[i]}<br>${avatar(p.name)}<br>${plink(p.name)}<b class="rating">${p.rating.toFixed(2)}</b></div>`).join("");
 
   const unratedHtml = unrated.length
     ? `<details class="card"><summary>Other players (${unrated.length}) – Low Attendance</summary>
-        <div class="scroll" style="margin-top:10px"><table><thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Lost</th><th>MOM</th></tr></thead>
-        <tbody>${unrated.map((p, i) => `<tr><td>${i + 1}</td><td>${plink(p.name)}</td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td></tr>`).join("")}</tbody></table></div></details>`
+        <div class="unrated-search-wrap">
+          <input type="search" id="unrated-search" placeholder="Search player…" aria-label="Search other players">
+        </div>
+        <div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Lost</th><th>MOM</th></tr></thead>
+        <tbody id="unrated-body">${unrated.map((p, i) => `<tr data-name="${esc(p.name.toLowerCase())}"><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${plink(p.name)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td></tr>`).join("")}</tbody></table></div></details>`
     : "";
 
   return `<div class="podium">${podium}</div>
@@ -511,14 +516,14 @@ async function fund() {
   return `${overallHtml}
     <div class="card lead">
       <div class="fund-sec-head">
-        <h3>⏳ Pending to pay (${pending.length} · <span class="red">${absRs(sum(pending))}</span>)</h3>
+        <h3>⏳ Fund Pending List (${pending.length} · <span class="red">${absRs(sum(pending))}</span>)</h3>
         <button class="btn-wa" data-share-fund="pending">📤 Share Image</button>
       </div>
       ${rows(pending, "red")}
     </div>
     <div class="card lead">
       <div class="fund-sec-head">
-        <h3>💰 Paid extra / advance (${extra.length} · <span class="green">${absRs(sum(extra))}</span>)</h3>
+        <h3>💰 Extra Paid List (${extra.length} · <span class="green">${absRs(sum(extra))}</span>)</h3>
         <button class="btn-wa" data-share-fund="extra">📤 Share Image</button>
       </div>
       ${rows(extra, "green")}
@@ -536,16 +541,49 @@ async function drawFundImage(kind) {
     ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
   };
 
-  const drawHeader = (ctx, subtitle) => {
+  const loadImg = (url) => new Promise((res) => {
+    if (!url) return res(null);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => res(img);
+    img.onerror = () => res(null);
+    img.src = url;
+  });
+
+  const drawHeader = (ctx, subtitle, opts = {}) => {
+    const { bannerColors = ["#125826", "#1f8a3b", "#125826"], barColor = "#f2b705", badgeText = "", badgeBg = "" } = opts;
     const ban = ctx.createLinearGradient(0, 0, W, 0);
-    ban.addColorStop(0, "#125826"); ban.addColorStop(0.5, "#1f8a3b"); ban.addColorStop(1, "#125826");
-    ctx.fillStyle = ban; ctx.fillRect(0, 0, W, 114);
-    ctx.fillStyle = "#f2b705"; ctx.fillRect(0, 114, W, 5);
+    ban.addColorStop(0, bannerColors[0]);
+    ban.addColorStop(0.5, bannerColors[1]);
+    ban.addColorStop(1, bannerColors[2]);
+    ctx.fillStyle = ban;
+    ctx.fillRect(0, 0, W, badgeText ? 136 : 114);
+    ctx.fillStyle = barColor;
+    ctx.fillRect(0, badgeText ? 136 : 114, W, 5);
+
     ctx.textAlign = "center";
-    ctx.fillStyle = "#fff"; ctx.font = "800 36px system-ui, sans-serif";
-    ctx.fillText("MORNING BLASTERS", W / 2, 54);
-    ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.font = "600 21px system-ui, sans-serif";
-    ctx.fillText(subtitle, W / 2, 90);
+    ctx.fillStyle = "#fff";
+    ctx.font = "800 34px system-ui, sans-serif";
+    ctx.fillText("MORNING BLASTERS", W / 2, 46);
+
+    if (badgeText) {
+      // Highlighted pill for PENDING FUND LIST (Red) or EXTRA PAID LIST (Green)
+      ctx.font = "900 24px system-ui, sans-serif";
+      const tw = ctx.measureText(badgeText).width + 44;
+      rrect(ctx, (W - tw) / 2, 60, tw, 40, 999);
+      ctx.fillStyle = badgeBg;
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(badgeText, W / 2, 88);
+
+      ctx.fillStyle = "rgba(255,255,255,0.88)";
+      ctx.font = "600 17px system-ui, sans-serif";
+      ctx.fillText(subtitle, W / 2, 124);
+    } else {
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.font = "600 21px system-ui, sans-serif";
+      ctx.fillText(subtitle, W / 2, 90);
+    }
   };
 
   if (kind === "overall") {
@@ -567,7 +605,6 @@ async function drawFundImage(kind) {
     ctx.fillStyle = "#0f1720"; ctx.fillRect(0, 0, W, H);
     drawHeader(ctx, `COMMITTEE FUND  ·  ${dayName(info.cur.date).toUpperCase()}`);
 
-    // Top 2 boxes: Cash in Hand & Pending
     const bw = (W - pad * 2 - 20) / 2;
     const drawBox = (x, y, w, h, label, valText, color, border) => {
       rrect(ctx, x, y, w, h, 16);
@@ -584,7 +621,6 @@ async function drawFundImage(kind) {
     drawBox(pad + bw + 20, 144, bw, 106, "⏳ Pending from Players", absRs(info.cur.pending), "#f87171");
     drawBox(pad, 268, W - pad * 2, 106, "🏦 Actual Committee Balance (Cash + Pending)", rs(info.cur.actual), info.cur.actual < 0 ? "#f87171" : "#34d399", "rgba(16,185,129,0.5)");
 
-    // Daily Breakdown Card
     let y = 396;
     const cardH = 52 + rows.length * 48 + 56;
     rrect(ctx, pad, y, W - pad * 2, cardH, 16);
@@ -606,44 +642,98 @@ async function drawFundImage(kind) {
     ctx.textAlign = "right"; ctx.fillStyle = info.cur.actual < 0 ? "#f87171" : "#34d399"; ctx.font = "800 24px system-ui, sans-serif";
     ctx.fillText(rs(info.cur.actual), W - pad - 22, y + 26);
 
-    // Advance note
     ctx.textAlign = "center"; ctx.fillStyle = "#9aa7b2"; ctx.font = "600 18px system-ui, sans-serif";
     ctx.fillText(`💰 Player Advance (kept separate): ${absRs(info.cur.advance)}   ·   ACM Sports Academy`, W / 2, H - 28);
     return cv;
   }
 
-  // Pending or Extra/Advance player list image
+  // Pending or Extra Paid player list image
   const isPend = kind === "pending";
   const list = fundCache.items
     .filter((x) => (isPend ? x.balance < 0 : x.balance > 0))
     .sort((a, b) => (isPend ? a.balance - b.balance : b.balance - a.balance));
   const total = Math.abs(list.reduce((t, x) => t + x.balance, 0));
-  const accent = isPend ? "#f87171" : "#34d399";
-  const rowH = 56;
-  const H = 170 + Math.max(list.length, 1) * rowH + 110;
+
+  // Preload player avatars
+  const imgEntries = await Promise.all(list.map(async (x) => [x.name, await loadImg(x.photo || photos[x.name])]));
+  const imgMap = Object.fromEntries(imgEntries);
+
+  const accent = isPend ? "#ef4444" : "#22c55e";
+  const rowH = 66;
+  const H = 192 + Math.max(list.length, 1) * rowH + 110;
 
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const ctx = cv.getContext("2d");
   ctx.fillStyle = "#0f1720"; ctx.fillRect(0, 0, W, H);
-  const asOfTxt = fundCache.asOf ? `  ·  AS OF ${dayName(fundCache.asOf).toUpperCase()}` : "";
-  drawHeader(ctx, (isPend ? "PENDING TO PAY" : "PAID EXTRA / ADVANCE") + asOfTxt);
 
-  rrect(ctx, pad, 144, W - pad * 2, Math.max(list.length, 1) * rowH + 24, 16);
+  const asOfTxt = fundCache.asOf ? `AS OF ${dayName(fundCache.asOf).toUpperCase()}  ·  ACM SPORTS ACADEMY` : "ACM SPORTS ACADEMY";
+  drawHeader(ctx, asOfTxt, isPend
+    ? { bannerColors: ["#5c1010", "#991b1b", "#5c1010"], barColor: "#ef4444", badgeText: "⏳ PENDING FUND LIST", badgeBg: "#dc2626" }
+    : { bannerColors: ["#0d4a22", "#15803d", "#0d4a22"], barColor: "#22c55e", badgeText: "💰 EXTRA PAID LIST", badgeBg: "#16a34a" }
+  );
+
+  rrect(ctx, pad, 166, W - pad * 2, Math.max(list.length, 1) * rowH + 20, 16);
   ctx.fillStyle = "#1a2430"; ctx.fill();
 
-  let y = 160;
+  let y = 176;
   if (!list.length) {
     ctx.textAlign = "center"; ctx.fillStyle = "#9aa7b2"; ctx.font = "600 22px system-ui, sans-serif";
-    ctx.fillText("Nobody", W / 2, y + 32);
+    ctx.fillText("Nobody", W / 2, y + 38);
   } else {
     list.forEach((x, i) => {
-      if (i > 0) { ctx.fillStyle = "rgba(255,255,255,0.07)"; ctx.fillRect(pad + 20, y, W - pad * 2 - 40, 1); }
-      ctx.textAlign = "left"; ctx.fillStyle = "#9aa7b2"; ctx.font = "700 20px system-ui, sans-serif";
-      ctx.fillText(`${i + 1}.`, pad + 24, y + 36);
-      ctx.fillStyle = "#e8eef3"; ctx.font = "600 21px system-ui, sans-serif";
-      ctx.fillText(x.name, pad + 68, y + 36);
-      ctx.textAlign = "right"; ctx.fillStyle = accent; ctx.font = "800 22px system-ui, sans-serif";
-      ctx.fillText(absRs(x.balance), W - pad - 24, y + 36);
+      if (i > 0) {
+        ctx.fillStyle = "rgba(255,255,255,0.07)";
+        ctx.fillRect(pad + 20, y, W - pad * 2 - 40, 1);
+      }
+
+      // Rank number
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#9aa7b2";
+      ctx.font = "700 20px system-ui, sans-serif";
+      ctx.fillText(`${i + 1}.`, pad + 24, y + 40);
+
+      // Circular player avatar
+      const ax = pad + 92, ay = y + rowH / 2, ar = 22;
+      const img = imgMap[x.name];
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ax, ay, ar, 0, Math.PI * 2);
+      ctx.clip();
+      if (img) {
+        const s = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, ax - ar, ay - ar, ar * 2, ar * 2);
+      } else {
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(ax - ar, ay - ar, ar * 2, ar * 2);
+        ctx.fillStyle = "#e8eef3";
+        ctx.font = "700 16px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const ini = x.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+        ctx.fillText(ini, ax, ay + 1);
+        ctx.textBaseline = "alphabetic";
+      }
+      ctx.restore();
+
+      // Avatar border ring
+      ctx.beginPath();
+      ctx.arc(ax, ay, ar, 0, Math.PI * 2);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Player name
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#e8eef3";
+      ctx.font = "600 22px system-ui, sans-serif";
+      ctx.fillText(x.name, pad + 130, y + 40);
+
+      // Amount
+      ctx.textAlign = "right";
+      ctx.fillStyle = accent;
+      ctx.font = "800 23px system-ui, sans-serif";
+      ctx.fillText(absRs(x.balance), W - pad - 24, y + 40);
+
       y += rowH;
     });
   }
@@ -651,10 +741,15 @@ async function drawFundImage(kind) {
   // Total bar
   const ty = H - 84;
   rrect(ctx, pad, ty, W - pad * 2, 56, 14);
-  ctx.fillStyle = isPend ? "rgba(248,113,113,0.16)" : "rgba(52,211,153,0.16)"; ctx.fill();
-  ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = "800 22px system-ui, sans-serif";
+  ctx.fillStyle = isPend ? "rgba(239,68,68,0.18)" : "rgba(34,197,94,0.18)";
+  ctx.fill();
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#fff";
+  ctx.font = "800 22px system-ui, sans-serif";
   ctx.fillText(`TOTAL (${list.length} PLAYERS)`, pad + 24, ty + 36);
-  ctx.textAlign = "right"; ctx.fillStyle = accent; ctx.font = "800 26px system-ui, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillStyle = accent;
+  ctx.font = "800 26px system-ui, sans-serif";
   ctx.fillText(absRs(total), W - pad - 24, ty + 36);
 
   return cv;
@@ -829,8 +924,17 @@ $("#month").onchange = (e) => load(e.target.value);
 const months = await getMonths();
 $("#month").innerHTML = months.map((m) => `<option value="${m}">${monthName(m)}</option>`).join("");
 load(months[0]);
+
 view.addEventListener("change", (e) => {
   if (e.target.id === "fdate") { fundDate = e.target.value; render(); }
+});
+
+view.addEventListener("input", (e) => {
+  if (e.target.id !== "unrated-search") return;
+  const q = e.target.value.trim().toLowerCase();
+  view.querySelectorAll("#unrated-body tr").forEach((tr) => {
+    tr.style.display = !q || tr.dataset.name.includes(q) ? "" : "none";
+  });
 });
 
 

@@ -1116,3 +1116,37 @@ dialog .grid b {
   flex-shrink: 0;
   border: 2px solid transparent;
 }
+
+.pl-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.pl-cell .av {
+  width: 28px;
+  height: 28px;
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
+
+.unrated-search-wrap {
+  margin: 10px 0;
+}
+
+#unrated-search {
+  width: 100%;
+  max-width: 320px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #8884;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+#unrated-search:focus {
+  outline: none;
+  border-color: var(--green);
+}
