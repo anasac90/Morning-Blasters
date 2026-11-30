@@ -156,7 +156,7 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
     };
   }));
 
-  // Keep any Short (PART) entries not already present in Excel
+  // Keep any manually added Short (PART) entries from Daily Match
   for (const ex of partRows) {
     const key = `${ex.match_id}|${ex.player_id}|${ex.team}`;
     if (!seen.has(key)) {
@@ -166,10 +166,10 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
         player_id: ex.player_id,
         team: ex.team,
         time: "PART",
-        is_gk: ex.is_gk,
-        mom: ex.mom,
-        position: ex.position,
-        is_sub: ex.is_sub,
+        is_gk: false,
+        mom: false,
+        position: ex.position || null,
+        is_sub: ex.is_sub ?? false,
       });
     }
   }

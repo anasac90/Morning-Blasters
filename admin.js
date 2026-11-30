@@ -285,11 +285,11 @@ async function addFromInput() {
 }
 
 function matchFee(time, pos) {
-  if (time === "PART") return 0;
-  if (/GK\s*\+\s*HT/i.test(time)) return FEES.HT;
+  if (!time || time === "PART") return 0;
+  if (/GK\s*\+\s*HT/i.test(time)) return FEES.HT ?? 30;
   if (pos === "GK" || /\(GK\)/i.test(time)) return 0;
-  if (/^HT/i.test(time)) return FEES.HT;
-  return FEES.FT;
+  if (/^HT/i.test(time)) return FEES.HT ?? 30;
+  return FEES.FT ?? 50;
 }
 
 function drawTable() {
@@ -303,13 +303,14 @@ function drawTable() {
         <td><select data-k="time">
             <option value="FT" ${s.time === "FT" ? "selected" : ""}>FT</option>
             <option value="HT" ${s.time === "HT" ? "selected" : ""}>HT</option>
+            <option value="FT (GK)" ${s.time === "FT (GK)" ? "selected" : ""}>FT (GK)</option>
             <option value="GK + HT" ${isGkHt ? "selected" : ""}>GK + HT</option>
             <option value="PART" ${s.time === "PART" ? "selected" : ""}>Short</option>
         </select></td>
         <td><select data-k="sub"><option value="0">Starting</option><option value="1" ${s.sub ? "selected" : ""}>SUB</option></select></td>
         <td><select data-k="pos">${posOpts(s.pos)}</select></td>
         <td><input type="checkbox" data-k="mom" ${s.mom ? "checked" : ""}></td>
-        <td>${fee === 0 ? "free" : "₹" + fee}</td>
+        <td>${s.time === "PART" ? "₹0" : fee === 0 ? "free" : "₹" + fee}</td>
         <td><a class="link" data-rm="${s.uid}" title="Remove from match">✕</a></td></tr>`;
     }).join("")
     : `<tr><td class="muted">No players in this match yet – add players above.</td></tr>`;
