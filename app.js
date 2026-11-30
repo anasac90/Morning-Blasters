@@ -459,7 +459,9 @@ async function fund() {
   const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
   const sum = (l) => Math.abs(l.reduce((t, x) => t + x.balance, 0));
 
-  const daily = f.daily ?? [];
+  const allDaily = f.daily ?? [];
+  const monthDaily = allDaily.filter((d) => d.date.startsWith(month));
+  const daily = monthDaily.length ? monthDaily : allDaily;
   if (!fundDate || !daily.some((d) => d.date === fundDate)) fundDate = daily[0]?.date ?? "";
   const info = calcDailyFund(daily, fundDate);
 
@@ -467,8 +469,7 @@ async function fund() {
     <section class="card fund-overall">
       <div class="fund-sec-head">
         <div>
-          <h3>🏦 Committee Fund</h3>
-          <span class="muted">Cash in Hand + Pending = Actual Balance</span>
+          <h3>🏦 Committee Fund Details</h3>
         </div>
         <button class="btn-wa" data-share-fund="overall">📤 Share Image</button>
       </div>
@@ -495,6 +496,7 @@ async function fund() {
       </div>
 
       <div class="fund-calc">
+        <div class="fund-calc-title">DAILY CALCULATION</div>
         <div class="fc-row"><span>Previous Committee Balance</span><b>${rs(info.prevBalance)}</b></div>
         <div class="fc-row">
           <span>Daily Collection <small class="muted">(${info.ft} FT×₹50 + ${info.ht} HT×₹30${info.free ? ` · ${info.free} Free` : ""})</small></span>
@@ -590,7 +592,9 @@ async function drawFundImage(kind) {
   };
 
   if (kind === "overall") {
-    const info = calcDailyFund(fundCache.daily ?? [], fundDate);
+    const allDaily = fundCache.daily ?? [];
+    const monthDaily = allDaily.filter((d) => d.date.startsWith(month));
+    const info = calcDailyFund(monthDaily.length ? monthDaily : allDaily, fundDate);
     if (!info) return null;
     const rows = [
       ["Previous Committee Balance", rs(info.prevBalance), "#e8eef3"],
@@ -887,12 +891,6 @@ function openMatch(date, cardEl) {
   card.appendChild(box);
   // Trigger smooth expand on next frame
   requestAnimationFrame(() => box.classList.add("open"));
-}
-
-async function render() {
-  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
-  $("#month").style.display = tab === "fund" ? "none" : "";
-  view.innerHTML = await ({ ratings, leaders, matches, gallery, fund }[tab])();
 }
 
 view.addEventListener("click", async (e) => {
