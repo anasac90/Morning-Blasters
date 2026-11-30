@@ -284,23 +284,32 @@ async function addFromInput() {
   if (m.length === 0 && confirm(`No player called "${raw}". Create a new player?`)) return createAndAdd(raw);
 }
 
+function matchFee(time, pos) {
+  if (time === "PART") return 0;
+  if (/GK\s*\+\s*HT/i.test(time)) return FEES.HT;
+  if (pos === "GK" || /\(GK\)/i.test(time)) return 0;
+  if (/^HT/i.test(time)) return FEES.HT;
+  return FEES.FT;
+}
+
 function drawTable() {
   const rows = sel.filter((r) => pById(r.id)).sort((a, b) => a.team.localeCompare(b.team) || nm(pById(a.id)).localeCompare(nm(pById(b.id))));
   $("#pt").innerHTML = rows.length
     ? `<tr><th>Player</th><th>Team</th><th>Time</th><th>Role</th><th>Position</th><th>MOM</th><th>Fee</th><th></th></tr>` + rows.map((s) => {
-      const p = pById(s.id), fee = feeFor(s.time, s.pos);
+      const p = pById(s.id), fee = matchFee(s.time, s.pos);
+      const isGkHt = /GK\s*\+\s*HT/i.test(s.time);
       return `<tr data-u="${s.uid}"><td class="${s.team}">${esc(nm(p))}</td>
         <td><select data-k="team"><option value="blue" ${s.team === "blue" ? "selected" : ""}>Blue</option><option value="red" ${s.team === "red" ? "selected" : ""}>Red</option></select></td>
         <td><select data-k="time">
-            <option value="FT">FT</option>
-            <option value="HT">HT</option>
-            <option value="GK + HT">GK + HT</option>
-            <option value="PART">Short</option>
+            <option value="FT" ${s.time === "FT" ? "selected" : ""}>FT</option>
+            <option value="HT" ${s.time === "HT" ? "selected" : ""}>HT</option>
+            <option value="GK + HT" ${isGkHt ? "selected" : ""}>GK + HT</option>
+            <option value="PART" ${s.time === "PART" ? "selected" : ""}>Short</option>
         </select></td>
         <td><select data-k="sub"><option value="0">Starting</option><option value="1" ${s.sub ? "selected" : ""}>SUB</option></select></td>
         <td><select data-k="pos">${posOpts(s.pos)}</select></td>
         <td><input type="checkbox" data-k="mom" ${s.mom ? "checked" : ""}></td>
-        <td>${s.pos === "GK" ? "free" : "₹" + fee}</td>
+        <td>${fee === 0 ? "free" : "₹" + fee}</td>
         <td><a class="link" data-rm="${s.uid}" title="Remove from match">✕</a></td></tr>`;
     }).join("")
     : `<tr><td class="muted">No players in this match yet – add players above.</td></tr>`;
@@ -317,10 +326,15 @@ function drawTable() {
 
 function summary() {
   const n = (f) => sel.filter(f).length;
-  const gk = n((s) => s.pos === "GK"), ft = n((s) => s.time === "FT" && s.pos !== "GK"), ht = n((s) => s.time === "HT" && s.pos !== "GK"), part = n((s) => s.time === "PART");
-  const perPlayer = {}; sel.forEach((s) => (perPlayer[s.id] = (perPlayer[s.id] ?? 0) + feeFor(s.time, s.pos)));
+  const isGkHt = (s) => /GK\s*\+\s*HT/i.test(s.time);
+  const gk = n((s) => s.pos === "GK" && !isGkHt(s) && s.time !== "PART");
+  const ft = n((s) => s.time === "FT" && s.pos !== "GK");
+  const ht = n((s) => (s.time === "HT" && s.pos !== "GK") || isGkHt(s));
+  const part = n((s) => s.time === "PART");
+  const perPlayer = {};
+  sel.forEach((s) => (perPlayer[s.id] = (perPlayer[s.id] ?? 0) + matchFee(s.time, s.pos)));
   const got = Object.values(perPlayer).reduce((t, f) => t + Math.min(f, FEES.FT), 0), diff = got - GROUND_FEE;
-  $("#sum").innerHTML = `<b>${Object.keys(perPlayer).length}</b> players (${ft} FT × ₹${FEES.FT}, ${ht} HT × ₹${FEES.HT}, ${gk} GK free${part ? `, ${part} short play` : ""}) = <b>₹${got}</b> collected · ground fee ₹${GROUND_FEE} · ` +
+  $("#sum").innerHTML = `<b>${Object.keys(perPlayer).length}</b> players (${ft} FT × ₹${FEES.FT}, ${ht} HT/GK+HT × ₹${FEES.HT}, ${gk} GK free${part ? `, ${part} short play` : ""}) = <b>₹${got}</b> collected · ground fee ₹${GROUND_FEE} · ` +
     (diff >= 0 ? `<b style="color:var(--green)">surplus ₹${diff}</b>` : `<b class="red">shortfall ₹${-diff}</b>`);
 }
 
@@ -349,24 +363,39 @@ function check(rows) {
   }
   return null;
 }
+
 async function save() {
   const date = $("#dt").value, rows = sel;
   if (!date || !rows.length) return say("Pick a date and add at least one player.");
   const problem = check(rows); if (problem) return say("⚠ " + problem);
+
+  const { data: latestMatch } = await c.from("matches").select("date").order("date", { ascending: false }).limit(1).maybeSingle();
+  const isLatest = !latestMatch?.date || date >= latestMatch.date;
+
   const { data: m, error } = await c.from("matches").upsert({ date, blue_score: +$("#bs").value, red_score: +$("#rs").value }, { onConflict: "date" }).select().single();
   if (error) return say(error.message);
   const del = await c.from("match_players").delete().eq("match_id", m.id); if (del.error) return say(del.error.message);
-  const ins = await c.from("match_players").insert(rows.map((s) => ({ match_id: m.id, player_id: s.id, team: s.team, time: s.time, position: s.pos || null, is_sub: s.sub, is_gk: s.pos === "GK", mom: s.mom })));
+  const ins = await c.from("match_players").insert(rows.map((s) => ({
+    match_id: m.id,
+    player_id: s.id,
+    team: s.team,
+    time: s.time,
+    position: s.pos || null,
+    is_sub: s.sub,
+    is_gk: s.pos === "GK" && !/GK\s*\+\s*HT/i.test(s.time),
+    mom: s.mom,
+  })));
   if (ins.error) return say(ins.error.message.includes("time_check") ? "Run supabase/migration-3.sql in Supabase first (needed for 'Short' play)." : ins.error.message.includes("duplicate key") ? "Run supabase/migration-4.sql in Supabase first (needed to put one player in both teams)." : ins.error.message);
-  // remember each starter's position for next time
-  await Promise.all(rows.filter((s) => s.pos && !s.sub).map((s) => c.from("players").update({ position: s.pos }).eq("id", s.id)));
-  await loadPlayers();
+
+  // Only update default player positions when saving the latest match date
+  if (isLatest) {
+    const posUpdates = rows.filter((s) => s.pos && s.pos !== pById(s.id)?.position);
+    await Promise.all(posUpdates.map((s) => c.from("players").update({ position: s.pos }).eq("id", s.id)));
+    await loadPlayers();
+  }
   say(`Saved ${rows.length} players ✔`);
-  // remember any changed position for next time
-  const posUpdates = rows.filter((s) => s.pos && s.pos !== pById(s.id)?.position);
-  await Promise.all(posUpdates.map((s) => c.from("players").update({ position: s.pos }).eq("id", s.id)));
-  await loadPlayers();
 }
+
 function dayObj() {
   const rows = sel; if (!rows.length) { say("Add players first."); return null; }
   return {

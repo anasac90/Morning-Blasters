@@ -40,4 +40,10 @@ export const mergeMonths = (months) => ({ days: months.flatMap((m) => m.days) })
 // FT = 45+ min, HT = 15+ min, PART = played less than 15 min (not counted as played, no fee).
 export const FEES = { FT: 50, HT: 30 };
 export const GROUND_FEE = 500;           // paid to ACM Sports Academy per day
-export const feeFor = (time, position) => (position === "GK" ? 0 : FEES[time] ?? 0);   // goalkeepers play free
+export const feeFor = (time, position) => {
+  if (time === "PART") return 0;
+  if (/GK\s*\+\s*HT/i.test(time ?? "")) return FEES.HT ?? 30;
+  if (position === "GK" || /\(GK\)/i.test(time ?? "")) return 0;
+  if (/^HT/i.test(time ?? "")) return FEES.HT ?? 30;
+  return FEES[time] ?? 0;
+};
