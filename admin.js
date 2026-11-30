@@ -51,8 +51,11 @@ const POSITIONS = ["GK", "LWB", "CB", "RWB", "LF", "RF"];
 const posOpts = (cur) => `<option value="">–</option>` + POSITIONS.map((p) => `<option ${cur === p ? "selected" : ""}>${p}</option>`).join("");
 
 function playersPane() {
+  const sortedPlayers = [...players].sort(
+    (a, b) => Number(Boolean(b.active)) - Number(Boolean(a.active)) || a.name.localeCompare(b.name)
+  );
   $("#pane").innerHTML = `<div class="card"><div class="rowf"><input type="text" id="np" placeholder="New player name"><button class="btn" id="add">Add player</button></div></div>
-    <div class="card scroll"><table><tr><th></th><th>Name</th><th>Nickname (shown on lineup)</th><th>Position</th><th>Photo</th><th></th></tr>${players.map((p) => `<tr><td>${p.photo_url ? `<img class="av" src="${esc(p.photo_url)}">` : `<span class="av">${esc(p.name[0])}</span>`}</td>
+    <div class="card scroll"><table><tr><th></th><th>Name</th><th>Nickname (shown on lineup)</th><th>Position</th><th>Photo</th><th></th></tr>${sortedPlayers.map((p) => `<tr><td>${p.photo_url ? `<img class="av" src="${esc(p.photo_url)}">` : `<span class="av">${esc(p.name[0])}</span>`}</td>
     <td><input type="text" value="${esc(p.name)}" data-rename="${p.id}"></td>
     <td><input type="text" value="${esc(p.nickname || p.name)}" data-nick="${p.id}"></td>
     <td><select data-pos="${p.id}">${posOpts(p.position)}</select></td>
@@ -63,6 +66,16 @@ function playersPane() {
     const { error } = await c.from("players").insert({ name, nickname: name }); if (error) return alert(error.message);
     await loadPlayers(); playersPane();
   };
+
+  document.querySelectorAll("[data-active]").forEach((cb) => {
+    cb.onchange = async () => {
+      const id = cb.dataset.active;
+      const active = cb.checked;
+      await upd(id, { active });
+      playersPane();
+    };
+  });
+
   const upd = async (id, patch) => {
     const { error } = await c.from("players").update(patch).eq("id", id);
     if (error) return alert(error.message);
