@@ -149,9 +149,11 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
       ? "GK + HT"
       : is_ht_gk
         ? "HT (GK)"
-        : /^HT/i.test(p.time)
-          ? "HT"
-          : "FT";
+        : is_full_gk
+          ? "FT (GK)"
+          : /^HT/i.test(p.time)
+            ? "HT"
+            : "FT";
     return {
       match_id,
       player_id,
