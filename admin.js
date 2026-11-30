@@ -1,6 +1,6 @@
-import { live, sb } from "./api.js?v=6";
-import { drawLineup, shareCanvas } from "./share.js?v=6";
-import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=6";
+import { live, sb } from "./api.js?v=7";
+import { drawLineup, shareCanvas } from "./share.js?v=7";
+import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=7";
 
 const app = document.getElementById("app");
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -36,7 +36,7 @@ async function loadPlayers() {
 
 function shell() {
   app.innerHTML = `<nav id="tabs" style="position:static;margin-bottom:12px;border-radius:12px;overflow:hidden">
-    <button data-t="match">Daily match</button><button data-t="players">Players</button><button data-t="fund">Fund</button><button data-t="import">Import history</button><button id="out">Log out</button></nav><div id="pane"></div>`;
+    <button data-t="match">Daily match</button><button data-tab="gallery">Gallery</button><button data-t="players">Players</button><button data-t="fund">Fund</button><button data-t="import">Import history</button><button id="out">Log out</button></nav><div id="pane"></div>`;
   $("#out").onclick = logout;
   document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; pane(); }));
   pane();
@@ -490,6 +490,134 @@ async function runImport() {
     log(r.error ? `${m}: ${r.error.message}` : `${m}: ${mo.days.length} days, ${rows.length} entries ✔`);
   }
   log("Done."); $("#imp").disabled = false;
+}
+
+// Gallery upload section
+
+// Resize & compress image in browser (~1280px max, ~200 KB JPEG) before uploading
+function compressImage(file, maxW = 1280, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxW / Math.max(img.width, img.height));
+      const w = Math.round(img.width * scale);
+      const h = Math.round(img.height * scale);
+      const cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = h;
+      cv.getContext("2d").drawImage(img, 0, 0, w, h);
+      cv.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("Compression failed"))),
+        "image/jpeg",
+        quality
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Invalid image file"));
+    };
+    img.src = url;
+  });
+}
+
+async function galleryPane() {
+  $("#pane").innerHTML = `<div class="card muted">Loading gallery…</div>`;
+  const { data: items, error } = await c
+    .from("gallery_photos")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    $("#pane").innerHTML = `<div class="card muted">${esc(error.message)}</div>`;
+    return;
+  }
+
+  $("#pane").innerHTML = `
+    <div class="card">
+      <h3 style="margin-top:0">📸 Upload Match / Team Photos</h3>
+      <div class="rowf" style="flex-wrap:wrap;gap:10px">
+        <input type="file" id="gal-file" accept="image/*" multiple>
+        <input type="text" id="gal-cap" placeholder="Caption (e.g. MBPL Season 2 Final)" style="flex:1;min-width:200px">
+        <label style="display:flex;align-items:center;gap:6px">
+          <input type="checkbox" id="gal-feat" checked> Show in top carousel
+        </label>
+        <button class="btn" id="gal-up">Upload</button>
+      </div>
+      <div id="gal-status" class="muted" style="margin-top:8px;font-size:.85rem"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Uploaded Photos (${items.length})</h3>
+      ${items.length ? `<div class="adm-gal-grid">${items.map((it) => `
+        <div class="adm-gal-card" data-gid="${it.id}" data-gpath="${esc(it.storage_path)}">
+          <img src="${esc(it.photo_url)}" alt="" loading="lazy">
+          <input type="text" value="${esc(it.caption || "")}" placeholder="Caption…" data-gcap="${it.id}">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem">
+            <label><input type="checkbox" data-gfeat="${it.id}" ${it.featured ? "checked" : ""}> Carousel</label>
+            <a class="link" data-gdel="${it.id}">Delete</a>
+          </div>
+        </div>`).join("")}</div>` : `<p class="muted">No photos uploaded yet.</p>`}
+    </div>`;
+
+  $("#gal-up").onclick = async () => {
+    const files = [...($("#gal-file").files ?? [])];
+    if (!files.length) return alert("Pick at least one photo first.");
+    const caption = $("#gal-cap").value.trim();
+    const featured = $("#gal-feat").checked;
+    const btn = $("#gal-up"), status = $("#gal-status");
+    btn.disabled = true;
+
+    try {
+      for (let i = 0; i < files.length; i++) {
+        status.textContent = `Compressing & uploading ${i + 1} of ${files.length}…`;
+        const blob = await compressImage(files[i]);
+        const path = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+
+        const { error: upErr } = await c.storage
+          .from("gallery")
+          .upload(path, blob, { contentType: "image/jpeg", upsert: false });
+        if (upErr) throw upErr;
+
+        const { data: pub } = c.storage.from("gallery").getPublicUrl(path);
+        const { error: dbErr } = await c.from("gallery_photos").insert({
+          photo_url: pub.publicUrl,
+          storage_path: path,
+          caption,
+          featured,
+        });
+        if (dbErr) throw dbErr;
+      }
+      galleryPane();
+    } catch (err) {
+      alert(err.message);
+      btn.disabled = false;
+      status.textContent = "";
+    }
+  };
+
+  document.querySelectorAll("[data-gcap]").forEach((inp) => {
+    inp.onchange = async () => {
+      await c.from("gallery_photos").update({ caption: inp.value.trim() }).eq("id", inp.dataset.gcap);
+    };
+  });
+
+  document.querySelectorAll("[data-gfeat]").forEach((cb) => {
+    cb.onchange = async () => {
+      await c.from("gallery_photos").update({ featured: cb.checked }).eq("id", cb.dataset.gfeat);
+    };
+  });
+
+  document.querySelectorAll("[data-gdel]").forEach((a) => {
+    a.onclick = async () => {
+      if (!confirm("Delete this photo?")) return;
+      const card = a.closest("[data-gid]");
+      const id = card.dataset.gid, path = card.dataset.gpath;
+      await c.storage.from("gallery").remove([path]);
+      await c.from("gallery_photos").delete().eq("id", id);
+      galleryPane();
+    };
+  });
 }
 
 start();

@@ -30,6 +30,8 @@ export async function getMonths() {
   return [...new Set(data.map((r) => r.date.slice(0, 7)))];
 }
 
+
+
 export async function getMonth(m) {
   if (!live) return (await fetch(`data/${m}.json`)).json();
   const c = await sb();
@@ -90,4 +92,13 @@ export async function getFund() {
       counts: countsByDate[r.date] ?? { ft: 0, ht: 0, free: 0 },
     })),
   };
+}
+
+export async function getGallery() {
+  const { data, error } = await sb
+    .from("gallery_photos")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
 }

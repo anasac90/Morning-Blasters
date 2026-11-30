@@ -1,6 +1,7 @@
-import { getMonths, getMonth, getFund } from "./api.js?v=6";
-import { computeMonth, byRating, byPlayed } from "./stats.js?v=6";
-import { drawLineup, drawPlayerCard, shareCanvas, splitTeams } from "./share.js?v=6";
+import { getMonths, getMonth, getFund, getGallery } from "./api.js?v=7";
+import { computeMonth, byRating, byPlayed } from "./stats.js?v=7";
+import { drawLineup, drawPlayerCard, shareCanvas, splitTeams } from "./share.js?v=7";
+
 
 const $ = (s) => document.querySelector(s);
 const view = $("#view");
@@ -423,12 +424,96 @@ function matches() {
   return `${summary}<h3 class="sec-head">Match Results</h3><div class="matches-list">${cards || `<div class="card muted">No matches yet.</div>`}</div>${moreBtn}`;
 }
 
+let galPhotos = [];
+
 async function gallery() {
-  let list = [];
-  try { list = (await (await fetch("data/photos.json")).json()).filter((p) => !p.driveId.startsWith("PASTE")); } catch { }
-  if (!list.length) return `<div class="card muted">No photos yet.</div>`;
-  return `<div class="photos">${list.map((p) => `<figure style="margin:0"><a href="https://drive.google.com/file/d/${esc(p.driveId)}/view" target="_blank" rel="noopener">
-    <img loading="lazy" src="https://drive.google.com/thumbnail?id=${esc(p.driveId)}&sz=w600" alt="${esc(p.caption)}"></a><figcaption class="muted">${esc(p.caption)}</figcaption></figure>`).join("")}</div>`;
+  try {
+    galPhotos = await getGallery();
+  } catch (e) {
+    return `<div class="card muted">Could not load gallery: ${esc(e.message)}</div>`;
+  }
+  if (!galPhotos.length) return `<div class="card muted">No photos yet.</div>`;
+
+  const featured = galPhotos.filter((p) => p.featured);
+  const stripItems = featured.length ? featured : galPhotos.slice(0, 8);
+  // Duplicate items when >= 3 so the infinite marquee loops seamlessly
+  const loopItems = stripItems.length >= 3 ? [...stripItems, ...stripItems] : stripItems;
+  const duration = Math.max(18, stripItems.length * 4.5);
+
+  const carouselHtml = `
+    <section class="gal-hero">
+      <div class="gal-hero-head">
+        <h3>✨ Matchday Highlights</h3>
+        <span class="muted">${galPhotos.length} photo${galPhotos.length > 1 ? "s" : ""}</span>
+      </div>
+      <div class="gal-marquee ${stripItems.length < 3 ? "static" : ""}" style="--dur:${duration}s">
+        <div class="gal-track">
+          ${loopItems.map((p) => {
+    const idx = galPhotos.indexOf(p);
+    const cap = esc(p.caption || "Morning Blasters");
+    return `<button type="button" class="gal-slide" data-gal-idx="${idx}">
+              <img src="${esc(p.photo_url)}" alt="${cap}" loading="lazy">
+              <div class="gal-slide-cap"><span>${cap}</span></div>
+            </button>`;
+  }).join("")}
+        </div>
+      </div>
+    </section>`;
+
+  const masonryHtml = `
+    <h3 class="sec-head" style="margin-top:16px">All Moments</h3>
+    <div class="gal-masonry">
+      ${galPhotos.map((p, idx) => {
+    const cap = esc(p.caption || "");
+    return `<figure class="gal-tile" data-gal-idx="${idx}" role="button" tabindex="0">
+          <img src="${esc(p.photo_url)}" alt="${cap || "Morning Blasters"}" loading="lazy" onload="this.classList.add('is-loaded')">
+          ${cap ? `<figcaption>${cap}</figcaption>` : ""}
+        </figure>`;
+  }).join("")}
+    </div>`;
+
+  return carouselHtml + masonryHtml;
+}
+
+function openGalleryModal(startIdx) {
+  if (!galPhotos.length) return;
+  let cur = (startIdx + galPhotos.length) % galPhotos.length;
+  let dlg = $("#gal-dlg");
+  if (!dlg) {
+    dlg = document.createElement("dialog");
+    dlg.id = "gal-dlg";
+    dlg.className = "gal-modal";
+    document.body.appendChild(dlg);
+  }
+
+  const paint = () => {
+    const item = galPhotos[cur];
+    const dateStr = item.created_at ? dayName(item.created_at) : "";
+    dlg.innerHTML = `
+      <div class="gal-lb">
+        <button type="button" class="gal-lb-close" id="gal-x" aria-label="Close">✕</button>
+        <div class="gal-lb-stage">
+          ${galPhotos.length > 1 ? `<button type="button" class="gal-lb-nav prev" id="gal-prev" aria-label="Previous">‹</button>` : ""}
+          <img src="${esc(item.photo_url)}" alt="${esc(item.caption || "")}">
+          ${galPhotos.length > 1 ? `<button type="button" class="gal-lb-nav next" id="gal-next" aria-label="Next">›</button>` : ""}
+        </div>
+        <div class="gal-lb-foot">
+          <div>
+            <b>${esc(item.caption || "Morning Blasters")}</b>
+            ${dateStr ? `<small class="muted"> · ${dateStr}</small>` : ""}
+          </div>
+          <span class="muted">${cur + 1} / ${galPhotos.length}</span>
+        </div>
+      </div>`;
+    dlg.querySelector("#gal-x").onclick = () => dlg.close();
+    const prev = dlg.querySelector("#gal-prev"), next = dlg.querySelector("#gal-next");
+    if (prev) prev.onclick = () => { cur = (cur - 1 + galPhotos.length) % galPhotos.length; paint(); };
+    if (next) next.onclick = () => { cur = (cur + 1) % galPhotos.length; paint(); };
+  };
+
+  paint();
+  if (!dlg.open) dlg.showModal();
+  dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };
 }
 
 const GROUND_FEE = 500, FT_FEE = 50, HT_FEE = 30;
@@ -928,6 +1013,7 @@ async function render() {
 }
 
 view.addEventListener("click", async (e) => {
+  const gi = e.target.closest("[data-gal-idx]"); if (gi) return openGalleryModal(+gi.dataset.galIdx);
   const pl = e.target.closest("[data-player]"); if (pl) return openPlayer(pl.dataset.player);
   const mc = e.target.closest("[data-match]"); if (mc) return openMatch(mc.dataset.match, mc);
   const sf = e.target.closest("[data-share-fund]"); if (sf) return shareFund(sf.dataset.shareFund);
