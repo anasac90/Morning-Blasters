@@ -79,13 +79,200 @@ function ratings() {
 
   return `<div class="podium">${podium}</div>
     <div class="card">
-      <h3 class="rating-title">${esc(monthOnly(month))} Player Ratings</h3>
-      <p class="muted rating-sub">Total Played: ${totalDays} Days, Minimum Attendance for rating: ${n(minPlay)} Days</p>
+      <div class="fund-sec-head" style="margin-bottom:4px">
+        <div>
+          <h3 class="rating-title" style="margin:0">${esc(monthOnly(month))} Player Ratings</h3>
+          <p class="muted rating-sub" style="margin:4px 0 0">Total Played: ${totalDays} Days · Minimum Attendance for rating: ${n(minPlay)} Days</p>
+        </div>
+        <button class="btn-wa" data-share-ratings>📤 Share Image</button>
+      </div>
       <div class="table-wrap"><table class="rating-table">
         <thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Lost</th><th>MOM</th><th>Perf /5</th><th>Att /3.5</th><th>MOM /1.5</th><th>Loss</th><th>Total /10</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
+      <p class="muted" style="margin:12px 0 0;font-size:.82rem;text-align:center">
+        Rating = Performance 5 + Attendance 3.5 + MOM 1.5 − Losses 1 (max 10)  ·  30% Attendance Required for Rating
+      </p>
     </div>${unratedHtml}`;
+}
+
+async function drawRatingsTable() {
+  const { totalDays, minPlay, players } = computeMonth(data);
+  const rated = players.filter((p) => p.eligible).sort(byRating);
+
+  const loadImg = (url) => new Promise((res) => {
+    if (!url) return res(null);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => res(img);
+    img.onerror = () => res(null);
+    img.src = url;
+  });
+  const imgEntries = await Promise.all(rated.map(async (p) => [p.name, await loadImg(photos[p.name])]));
+  const imgMap = Object.fromEntries(imgEntries);
+
+  const W = 1120, pad = 32;
+  const headerH = 140, tblHeadH = 48, rowH = 54, footerH = 74;
+  const H = headerH + tblHeadH + Math.max(rated.length, 1) * rowH + footerH;
+
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+
+  const rrect = (x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
+  };
+
+  // Background
+  ctx.fillStyle = "#0f1720";
+  ctx.fillRect(0, 0, W, H);
+
+  // Top Banner
+  const ban = ctx.createLinearGradient(0, 0, W, 0);
+  ban.addColorStop(0, "#125826");
+  ban.addColorStop(0.5, "#1f8a3b");
+  ban.addColorStop(1, "#125826");
+  ctx.fillStyle = ban;
+  ctx.fillRect(0, 0, W, 114);
+  ctx.fillStyle = "#f2b705";
+  ctx.fillRect(0, 114, W, 5);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 36px system-ui, sans-serif";
+  ctx.fillText("MORNING BLASTERS", W / 2, 48);
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.font = "600 20px system-ui, sans-serif";
+  ctx.fillText(`${monthName(month).toUpperCase()}  ·  PLAYER RATINGS  (${totalDays} DAYS · MIN ${n(minPlay)} DAYS)`, W / 2, 88);
+
+  // Table Container
+  const tblY = headerH;
+  const tblH = tblHeadH + Math.max(rated.length, 1) * rowH;
+  rrect(pad, tblY, W - pad * 2, tblH, 16);
+  ctx.fillStyle = "#1a2430";
+  ctx.fill();
+
+  // Column X positions
+  const cols = {
+    rank: pad + 32,
+    player: pad + 72,
+    played: pad + 420,
+    won: pad + 490,
+    lost: pad + 555,
+    mom: pad + 620,
+    perf: pad + 700,
+    att: pad + 785,
+    momS: pad + 870,
+    loss: pad + 950,
+    total: W - pad - 44,
+  };
+
+  // Table Header
+  ctx.fillStyle = "#9aa7b2";
+  ctx.font = "700 16px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("#", cols.rank, tblY + 30);
+  ctx.textAlign = "left";
+  ctx.fillText("PLAYER", cols.player, tblY + 30);
+  ctx.textAlign = "center";
+  ctx.fillText("P", cols.played, tblY + 30);
+  ctx.fillText("W", cols.won, tblY + 30);
+  ctx.fillText("L", cols.lost, tblY + 30);
+  ctx.fillText("MOM", cols.mom, tblY + 30);
+  ctx.fillText("PERF", cols.perf, tblY + 30);
+  ctx.fillText("ATT", cols.att, tblY + 30);
+  ctx.fillText("MOM+", cols.momS, tblY + 30);
+  ctx.fillText("LOSS", cols.loss, tblY + 30);
+  ctx.fillText("TOTAL", cols.total, tblY + 30);
+
+  if (!rated.length) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#9aa7b2";
+    ctx.font = "600 20px system-ui, sans-serif";
+    ctx.fillText("No eligible rated players yet", W / 2, tblY + tblHeadH + 34);
+  } else {
+    rated.forEach((p, i) => {
+      const y = tblY + tblHeadH + i * rowH;
+
+      // Top 3 subtle highlight
+      if (i < 3) {
+        ctx.fillStyle = i === 0 ? "rgba(245, 184, 0, 0.12)" : "rgba(255, 255, 255, 0.04)";
+        ctx.fillRect(pad + 6, y, W - pad * 2 - 12, rowH);
+      }
+      ctx.fillStyle = "rgba(255,255,255,0.07)";
+      ctx.fillRect(pad + 14, y, W - pad * 2 - 28, 1);
+
+      // Rank / Medal
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e8eef3";
+      ctx.font = i < 3 ? "21px system-ui, sans-serif" : "700 17px system-ui, sans-serif";
+      ctx.fillText(i < 3 ? MEDALS[i] : `${i + 1}`, cols.rank, y + 34);
+
+      // Avatar
+      const ax = cols.player + 18, ay = y + rowH / 2, ar = 18;
+      const img = imgMap[p.name];
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ax, ay, ar, 0, Math.PI * 2);
+      ctx.clip();
+      if (img) {
+        const s = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, ax - ar, ay - ar, ar * 2, ar * 2);
+      } else {
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(ax - ar, ay - ar, ar * 2, ar * 2);
+        ctx.fillStyle = "#e8eef3";
+        ctx.font = "700 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const ini = p.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+        ctx.fillText(ini, ax, ay + 1);
+        ctx.textBaseline = "alphabetic";
+      }
+      ctx.restore();
+
+      // Player Name (auto-truncated)
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#e8eef3";
+      ctx.font = "600 18px system-ui, sans-serif";
+      const nameX = cols.player + 46;
+      const maxW = cols.played - nameX - 24;
+      let label = p.name;
+      while (ctx.measureText(label).width > maxW && label.length > 1) label = label.slice(0, -1);
+      if (label !== p.name) label += "…";
+      ctx.fillText(label, nameX, y + 34);
+
+      // Stats
+      ctx.textAlign = "center";
+      ctx.font = "500 17px system-ui, sans-serif";
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillText(n(p.played), cols.played, y + 34);
+      ctx.fillText(n(p.won), cols.won, y + 34);
+      ctx.fillText(n(p.lost), cols.lost, y + 34);
+      ctx.fillText(n(p.mom), cols.mom, y + 34);
+
+      ctx.fillStyle = "#9aa7b2";
+      ctx.fillText(p.performance.toFixed(2), cols.perf, y + 34);
+      ctx.fillText(p.attendance.toFixed(2), cols.att, y + 34);
+      ctx.fillText(p.momScore.toFixed(2), cols.momS, y + 34);
+      ctx.fillStyle = "#f87171";
+      ctx.fillText(`−${p.failure.toFixed(2)}`, cols.loss, y + 34);
+
+      // Total Rating
+      ctx.fillStyle = "#34d399";
+      ctx.font = "800 19px system-ui, sans-serif";
+      ctx.fillText(p.rating.toFixed(2), cols.total, y + 34);
+    });
+  }
+
+  // Footer with formula note
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#9aa7b2";
+  ctx.font = "500 16px system-ui, sans-serif";
+  ctx.fillText("Rating = Performance 5 + Attendance 3.5 + MOM 1.5 − Losses 1 (max 10)  ·  30% Attendance Required  ·  ACM Sports Academy", W / 2, H - 24);
+
+  return cv;
 }
 
 function topThree(list, keyFn) {
@@ -1029,6 +1216,7 @@ view.addEventListener("click", async (e) => {
     else more.parentElement.remove();
     return;
   }
+
   const sl = e.target.closest("[data-share-leaders]");
   if (sl) {
     sl.disabled = true; sl.textContent = "Generating…";
@@ -1036,8 +1224,17 @@ view.addEventListener("click", async (e) => {
     finally { sl.disabled = false; sl.textContent = "📤 Share Image"; }
     return;
   }
+
   const lu = e.target.closest("[data-lineup]");
   if (lu) { const day = data.days.find((d) => d.date === lu.dataset.lineup); shareCanvas(await drawLineup(day), `lineup-${day.date}.jpg`); }
+
+  const sr = e.target.closest("[data-share-ratings]");
+  if (sr) {
+    sr.disabled = true; sr.textContent = "Generating…";
+    try { await shareCanvas(await drawRatingsTable(), `ratings-${month}.jpg`); }
+    finally { sr.disabled = false; sr.textContent = "📤 Share Image"; }
+    return;
+  }
 });
 
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(); }));
