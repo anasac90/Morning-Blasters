@@ -452,7 +452,12 @@ dialog .grid b {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 0;
+  padding: 4px 0;
+}
+.lead .row .av {
+  width: 34px;
+  height: 34px;
+  font-size: 0.8rem;
 }
 .lead .row + .row {
   border-top: 1px solid #8883;
@@ -508,10 +513,11 @@ dialog .grid b {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-radius: 10px;
   background: #8881;
 }
+
 .leader-row.rank-1 {
   background: linear-gradient(
     90deg,
@@ -527,6 +533,9 @@ dialog .grid b {
   flex-shrink: 0;
 }
 .leader-av .av {
+  width: 34px;
+  height: 34px;
+  font-size: 0.82rem;
   border: 2px solid transparent;
 }
 .rank-1 .leader-av .av {
@@ -1128,9 +1137,9 @@ dialog .grid b {
 }
 
 .pl-cell .av {
-  width: 28px;
-  height: 28px;
-  font-size: 0.72rem;
+  width: 30px;
+  height: 30px;
+  font-size: 0.76rem;
   flex-shrink: 0;
 }
 
@@ -1257,6 +1266,7 @@ dialog .grid b {
 .gal-slide-cap span {
   display: -webkit-box;
   -webkit-line-clamp: 1;
+  line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

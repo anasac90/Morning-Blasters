@@ -90,8 +90,9 @@ function ratings() {
         <thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Lost</th><th>MOM</th><th>Perf /5</th><th>Att /3.5</th><th>MOM /1.5</th><th>Loss</th><th>Total /10</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
-      <p class="muted" style="margin:12px 0 0;font-size:.82rem;text-align:center">
-        Rating = Performance 5 + Attendance 3.5 + MOM 1.5 − Losses 1 (max 10)  ·  30% Attendance Required for Rating
+      <p class="muted" style="margin:12px 0 0;font-size:.82rem;text-align:center;line-height:1.5">
+        Rating(Max 10) = 5(Performance) + 3.5(Attendance) + 1.5(MOM) − 1(Losses)<br>
+        30% Attendance Required for Rating
       </p>
     </div>${unratedHtml}`;
 }
@@ -210,7 +211,7 @@ async function drawRatingsTable() {
       ctx.fillText(i < 3 ? MEDALS[i] : `${i + 1}`, cols.rank, y + 34);
 
       // Avatar
-      const ax = cols.player + 18, ay = y + rowH / 2, ar = 18;
+      const ax = cols.player + 18, ay = y + rowH / 2, ar = 24;
       const img = imgMap[p.name];
       ctx.save();
       ctx.beginPath();
@@ -266,11 +267,37 @@ async function drawRatingsTable() {
     });
   }
 
-  // Footer with formula note
+  // Footer with formula note (two lines)
+  const line1 = "Rating(Max 10) = 5(Performance) + 3.5(Attendance) + 1.5(MOM) − 1(Losses)";
+  const line2Main = "30% Attendance Required  ·  ";
+  const line2Brand = "ACM Sports Academy";
+  const y1 = H - 44;
+  const y2 = H - 20;
+
+  ctx.save();
   ctx.textAlign = "center";
   ctx.fillStyle = "#9aa7b2";
   ctx.font = "500 16px system-ui, sans-serif";
-  ctx.fillText("Rating = Performance 5 + Attendance 3.5 + MOM 1.5 − Losses 1 (max 10)  ·  30% Attendance Required  ·  ACM Sports Academy", W / 2, H - 24);
+  ctx.fillText(line1, W / 2, y1);
+
+  ctx.textAlign = "left";
+  ctx.font = "500 16px system-ui, sans-serif";
+  const mainW = ctx.measureText(line2Main).width;
+
+  ctx.font = "500 14px system-ui, sans-serif";
+  const brandW = ctx.measureText(line2Brand).width;
+
+  let lx = W / 2 - (mainW + brandW) / 2;
+
+  ctx.fillStyle = "#9aa7b2";
+  ctx.font = "500 16px system-ui, sans-serif";
+  ctx.fillText(line2Main, lx, y2);
+  lx += mainW;
+
+  ctx.fillStyle = "#6b7885";
+  ctx.font = "500 14px system-ui, sans-serif";
+  ctx.fillText(line2Brand, lx, y2);
+  ctx.restore();
 
   return cv;
 }
@@ -484,7 +511,7 @@ async function drawLeadersCollage() {
         ctx.fillText(MEDALS[rank - 1], rx + 26, ry + 46);
 
         // Avatar (radius 27 = 54px diameter, up from 44px)
-        const ax = rx + 78, ay = ry + rowH / 2, ar = 27;
+        const ax = rx + 78, ay = ry + rowH / 2, ar = 35;
         const img = imgMap[p.name];
         ctx.save();
         ctx.beginPath();
@@ -548,10 +575,29 @@ async function drawLeadersCollage() {
   });
 
   // Footer
-  ctx.textAlign = "center";
+  const lLine = "Daily 6-a-side  ·  ";
+  const lBrand = "ACM Sports Academy";
+  const ly = H - 24;
+
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.font = "500 17px system-ui, sans-serif";
+  const lMainW = ctx.measureText(lLine).width;
+
+  ctx.font = "500 15px system-ui, sans-serif";
+  const lBrandW = ctx.measureText(lBrand).width;
+
+  let lx = W / 2 - (lMainW + lBrandW) / 2;
+
   ctx.fillStyle = "#9aa7b2";
   ctx.font = "500 17px system-ui, sans-serif";
-  ctx.fillText("Daily 6-a-side  ·  ACM Sports Academy", W / 2, H - 24);
+  ctx.fillText(lLine, lx, ly);
+  lx += lMainW;
+
+  ctx.fillStyle = "#6b7885";
+  ctx.font = "500 15px system-ui, sans-serif";
+  ctx.fillText(lBrand, lx, ly);
+  ctx.restore();
 
   return cv;
 }
@@ -923,7 +969,8 @@ async function drawFundImage(kind) {
 
     const prefix = "💰 Players' Extra Money (kept separate): ";
     const amount = absRs(info.cur.advance);
-    const suffix = "   ·   ACM Sports Academy";
+    const sep = "   ·   ";
+    const brand = "ACM Sports Academy";
     const fy = H - 28;
 
     ctx.save();
@@ -935,11 +982,15 @@ async function drawFundImage(kind) {
     const amountW = ctx.measureText(amount).width;
 
     ctx.font = "600 18px system-ui, sans-serif";
-    const suffixW = ctx.measureText(suffix).width;
+    const sepW = ctx.measureText(sep).width;
 
-    let fx = W / 2 - (prefixW + amountW + suffixW) / 2;
+    ctx.font = "500 16px system-ui, sans-serif";
+    const brandW = ctx.measureText(brand).width;
+
+    let fx = W / 2 - (prefixW + amountW + sepW + brandW) / 2;
 
     ctx.fillStyle = "#9aa7b2";
+    ctx.font = "600 18px system-ui, sans-serif";
     ctx.fillText(prefix, fx, fy);
     fx += prefixW;
 
@@ -950,7 +1001,12 @@ async function drawFundImage(kind) {
 
     ctx.fillStyle = "#9aa7b2";
     ctx.font = "600 18px system-ui, sans-serif";
-    ctx.fillText(suffix, fx, fy);
+    ctx.fillText(sep, fx, fy);
+    fx += sepW;
+
+    ctx.fillStyle = "#6b7885";
+    ctx.font = "500 16px system-ui, sans-serif";
+    ctx.fillText(brand, fx, fy);
     ctx.restore();
     return cv;
   }
@@ -974,11 +1030,52 @@ async function drawFundImage(kind) {
   const ctx = cv.getContext("2d");
   ctx.fillStyle = "#0f1720"; ctx.fillRect(0, 0, W, H);
 
-  const asOfTxt = fundCache.asOf ? `AS OF ${dayName(fundCache.asOf).toUpperCase()}  ·  ACM SPORTS ACADEMY` : "ACM SPORTS ACADEMY";
-  drawHeader(ctx, asOfTxt, isPend
-    ? { bannerColors: ["#5c1010", "#991b1b", "#5c1010"], barColor: "#ef4444", badgeText: "⏳ PENDING FUND LIST", badgeBg: "#dc2626" }
-    : { bannerColors: ["#0d4a22", "#15803d", "#0d4a22"], barColor: "#22c55e", badgeText: "💰 EXTRA PAID LIST", badgeBg: "#16a34a" }
-  );
+  const asOfDateTxt = fundCache.asOf ? `AS OF ${dayName(fundCache.asOf).toUpperCase()}  ·  ` : "";
+  const badgeStr = isPend ? "⏳ PENDING FUND LIST" : "💰 EXTRA PAID LIST";
+  const badgeColor = isPend ? "#dc2626" : "#16a34a";
+
+  const ban = ctx.createLinearGradient(0, 0, W, 0);
+  if (isPend) {
+    ban.addColorStop(0, "#5c1010"); ban.addColorStop(0.5, "#991b1b"); ban.addColorStop(1, "#5c1010");
+  } else {
+    ban.addColorStop(0, "#0d4a22"); ban.addColorStop(0.5, "#15803d"); ban.addColorStop(1, "#0d4a22");
+  }
+  ctx.fillStyle = ban;
+  ctx.fillRect(0, 0, W, 136);
+  ctx.fillStyle = isPend ? "#ef4444" : "#22c55e";
+  ctx.fillRect(0, 136, W, 5);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fff";
+  ctx.font = "800 34px system-ui, sans-serif";
+  ctx.fillText("MORNING BLASTERS", W / 2, 46);
+
+  ctx.font = "900 24px system-ui, sans-serif";
+  const tw = ctx.measureText(badgeStr).width + 44;
+  rrect(ctx, (W - tw) / 2, 60, tw, 40, 999);
+  ctx.fillStyle = badgeColor;
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(badgeStr, W / 2, 88);
+
+  const subBrand = "ACM SPORTS ACADEMY";
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.font = "600 17px system-ui, sans-serif";
+  const datePartW = ctx.measureText(asOfDateTxt).width;
+  ctx.font = "500 15px system-ui, sans-serif";
+  const subBrandW = ctx.measureText(subBrand).width;
+
+  let sx = W / 2 - (datePartW + subBrandW) / 2;
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
+  ctx.font = "600 17px system-ui, sans-serif";
+  ctx.fillText(asOfDateTxt, sx, 124);
+  sx += datePartW;
+
+  ctx.fillStyle = "rgba(255,255,255,0.62)";
+  ctx.font = "500 15px system-ui, sans-serif";
+  ctx.fillText(subBrand, sx, 124);
+  ctx.restore();
 
   rrect(ctx, pad, 166, W - pad * 2, Math.max(list.length, 1) * rowH + 20, 16);
   ctx.fillStyle = "#1a2430"; ctx.fill();
@@ -1001,7 +1098,7 @@ async function drawFundImage(kind) {
       ctx.fillText(`${i + 1}.`, pad + 24, y + 40);
 
       // Circular player avatar
-      const ax = pad + 92, ay = y + rowH / 2, ar = 22;
+      const ax = pad + 92, ay = y + rowH / 2, ar = 30;
       const img = imgMap[x.name];
       ctx.save();
       ctx.beginPath();
