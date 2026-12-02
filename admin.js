@@ -525,14 +525,15 @@ async function fundPane() {
     .filter((p) => (bal[p.id] ?? 0) < 0)
     .map((p) => {
       const since = rowMap[p.id]?.last_paid_date;
-      const unpaidDays = since
-        ? recordedDates.filter((d) => d > since).length
-        : recordedDates.length;
+      // Only count match days after last_paid_date (0 if no payment date recorded yet)
+      const unpaidDays = since ? recordedDates.filter((d) => d > since).length : 0;
+      const eligibleForWarning = unpaidDays >= 7;
       return {
         ...p,
         balance: bal[p.id],
-        warning_level: warnMap[p.id] ?? 0,
+        warning_level: eligibleForWarning ? (warnMap[p.id] ?? 0) : 0,
         unpaidDays,
+        eligibleForWarning,
       };
     })
     .sort(warnSort);
@@ -555,17 +556,20 @@ async function fundPane() {
   const pendRowsHtml = pendingList.length
     ? pendingList.map((p) => {
       const overdue = p.unpaidDays >= 7;
-      return `<div class="row warn-lv-${p.warning_level}">
-          ${p.photo_url ? `<img class="av" src="${esc(p.photo_url)}">` : `<span class="av">${esc(p.name[0])}</span>`}
+      return `<div class="row ${overdue && p.warning_level ? `warn-lv-${p.warning_level}` : ""}">
+        ${p.photo_url ? `<img class="av" src="${esc(p.photo_url)}">` : `<span class="av">${esc(p.name[0])}</span>`}
           <div style="flex:1;min-width:0">
-            <div style="font-weight:600">${esc(p.name)}</div>
-            <div style="font-size:.76rem" class="${overdue ? "red" : "muted"}">
-              ${p.unpaidDays} played day${p.unpaidDays === 1 ? "" : "s"} unpaid${overdue ? " · ⚠️ 7+ days overdue" : ""}
-            </div>
-          </div>
-          <select data-warn="${p.id}" aria-label="Warning level for ${esc(p.name)}">${warnOpts(p.warning_level)}</select>
-          <span class="val red" style="min-width:64px;text-align:right">${absRs(p.balance)}</span>
-        </div>`;
+          <div style="font-weight:600">${esc(p.name)}</div>
+          <div style="font-size:.76rem" class="${overdue ? "red" : "muted"}">
+          ${p.unpaidDays} match day${p.unpaidDays === 1 ? "" : "s"} since last payment${overdue ? " · 7+ days unpaid" : ""}
+        </div>
+      </div>
+      ${overdue
+          ? `<select data-warn="${p.id}" aria-label="Warning level for ${esc(p.name)}">${warnOpts(p.warning_level)}</select>`
+          : `<span class="muted" style="font-size:.75rem">&lt; 7 days</span>`
+        }
+      <span class="val red" style="min-width:64px;text-align:right">${absRs(p.balance)}</span>
+    </div>`;
     }).join("")
     : `<p class="muted">Nobody</p>`;
 
