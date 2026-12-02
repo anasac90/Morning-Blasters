@@ -191,7 +191,7 @@ function cropPhoto(file) {
       const cv = dlg.querySelector("#crop-cv");
       const ctx = cv.getContext("2d");
       const zoomEl = dlg.querySelector("#crop-zoom");
-      const S = 300, R = 130;
+      const S = 300, R = 130; // preview size & reference circle radius
       const baseScale = Math.max((R * 2) / img.width, (R * 2) / img.height);
 
       let zoom = 1, ox = 0, oy = 0, dragging = false, sx = 0, sy = 0;
@@ -211,6 +211,7 @@ function cropPhoto(file) {
         ctx.clearRect(0, 0, S, S);
         ctx.drawImage(img, (S - w) / 2 + ox, (S - h) / 2 + oy, w, h);
 
+        // Dark mask outside reference circle
         ctx.save();
         ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
         ctx.beginPath();
@@ -218,6 +219,7 @@ function cropPhoto(file) {
         ctx.arc(S / 2, S / 2, R, 0, Math.PI * 2, true);
         ctx.fill();
 
+        // Reference circle border
         ctx.beginPath();
         ctx.arc(S / 2, S / 2, R, 0, Math.PI * 2);
         ctx.strokeStyle = "#ffffff";
@@ -248,6 +250,7 @@ function cropPhoto(file) {
       dlg.oncancel = (e) => { e.preventDefault(); close(null); };
 
       dlg.querySelector("#crop-ok").onclick = () => {
+        // Export crisp 400x400 square centered on the reference circle
         const OUT = 400;
         const out = document.createElement("canvas");
         out.width = OUT; out.height = OUT;
@@ -409,6 +412,7 @@ async function save() {
   })));
   if (ins.error) return say(ins.error.message.includes("time_check") ? "Run supabase/migration-3.sql in Supabase first (needed for 'Short' play)." : ins.error.message.includes("duplicate key") ? "Run supabase/migration-4.sql in Supabase first (needed to put one player in both teams)." : ins.error.message);
 
+  // Only update default player positions when saving the latest match date
   if (isLatest) {
     const posUpdates = rows.filter((s) => s.pos && s.pos !== pById(s.id)?.position);
     await Promise.all(posUpdates.map((s) => c.from("players").update({ position: s.pos }).eq("id", s.id)));
@@ -663,14 +667,11 @@ let admFundDate = "";
 async function fundPane() {
   $("#pane").innerHTML = `<div class="card muted">Loading fund details…</div>`;
 
-  // Two explicit fetches + a JS join avoids silent FK-embed mismatches that made
-  // playedDatesByPlayer empty for some players (e.g. Nafih C showing "0 unpaid").
   const [
     { data: fundRows, error },
     { data: recentPayments, error: payErr },
     { data: allPayRows },
-    { data: mpRows },
-    { data: matchRows },
+    { data: playerMatches },
     fData,
     recordedDates,
   ] = await Promise.all([
@@ -684,8 +685,7 @@ async function fundPane() {
       .select("player_id,paid_date,new_balance,created_at")
       .order("paid_date", { ascending: false })
       .order("created_at", { ascending: false }),
-    c.from("match_players").select("player_id,match_id"),
-    c.from("matches").select("id,date"),
+    c.from("match_players").select("player_id,matches(date)"),
     getFund().catch(() => null),
     getRecordedMatchDates().catch(() => []),
   ]);
@@ -720,13 +720,14 @@ async function fundPane() {
     }
   }
 
-  // All unique match dates each player played (joined in JS from match_players + matches)
-  const dateByMatchId = Object.fromEntries((matchRows ?? []).map((m) => [m.id, toIsoDay(m.date)]));
+  // All unique match dates each player played
   const playedDatesByPlayer = {};
-  for (const mr of mpRows ?? []) {
-    const d = dateByMatchId[mr.match_id];
-    if (!mr.player_id || !d) continue;
-    (playedDatesByPlayer[mr.player_id] ??= new Set()).add(d);
+  for (const mr of playerMatches ?? []) {
+    const pid = mr.player_id;
+    const rawMatch = Array.isArray(mr.matches) ? mr.matches[0] : mr.matches;
+    const mDay = toIsoDay(rawMatch?.date);
+    if (!pid || !mDay) continue;
+    (playedDatesByPlayer[pid] ??= new Set()).add(mDay);
   }
 
   const rs = (v) => (v < 0 ? "−₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
@@ -799,16 +800,13 @@ async function fundPane() {
   }
 
   // 2. Pending players with unpaid match-days count + Warning selector
-  const STREAK_GAP_DAYS = 30;
-
-  // Start of current active play stretch (ignores isolated old dates > STREAK_GAP_DAYS apart)
-  const getCurrentStretchStart = (list /* sorted ascending */) => {
+  const getCurrentStretchStart = (list) => {
     if (!list.length) return "";
     let start = list[0];
     for (let i = 1; i < list.length; i++) {
       const prevMs = Date.parse(list[i - 1] + "T00:00:00Z");
       const curMs = Date.parse(list[i] + "T00:00:00Z");
-      if ((curMs - prevMs) / 86400000 > STREAK_GAP_DAYS) start = list[i];
+      if ((curMs - prevMs) / 86400000 > 30) start = list[i];
     }
     return start;
   };
@@ -818,69 +816,49 @@ async function fundPane() {
     .map((p) => {
       const lastPay = latestPayByPlayer[p.id];
       const fallbackLastPaid = toIsoDay(rowMap[p.id]?.last_paid_date);
-      const playedList = [...(playedDatesByPlayer[p.id] ?? [])].sort(); // ascending
+      const playedList = [...(playedDatesByPlayer[p.id] ?? [])].sort();
+
+      // Start of current active play stretch (ignores isolated old dates >30 days apart)
+      const getCurrentStretchStart = (list) => {
+        if (!list.length) return "";
+        let start = list[0];
+        for (let i = 1; i < list.length; i++) {
+          const prevMs = Date.parse(list[i - 1] + "T00:00:00Z");
+          const curMs = Date.parse(list[i] + "T00:00:00Z");
+          if ((curMs - prevMs) / 86400000 > 30) start = list[i];
+        }
+        return start;
+      };
 
       let unpaidDays = 0;
-      const effectivePayDay = lastPay?._day || fallbackLastPaid || "";
+      const effectivePayDay = lastPay?._day || fallbackLastPaid;
 
       if (effectivePayDay) {
-        // Rule 1: has a payment record
-        const afterPayNewBal = lastPay
-          ? Number(lastPay.new_balance ?? bal[p.id] ?? 0)
-          : Number(bal[p.id] ?? 0);
-
+        const afterPayNewBal = lastPay ? Number(lastPay.new_balance ?? bal[p.id] ?? 0) : Number(bal[p.id] ?? 0);
         if (afterPayNewBal < 0) {
-          // partial payment → count recorded match days STRICTLY after paid_date
           unpaidDays = normRecordedDates.filter((d) => d > effectivePayDay).length;
         } else {
-          // paid up → anchor on first match played after paid_date
           const anchorPlayed = playedList.find((d) => d > effectivePayDay);
           unpaidDays = anchorPlayed
             ? normRecordedDates.filter((d) => d >= anchorPlayed).length
             : normRecordedDates.filter((d) => d > effectivePayDay).length;
         }
       } else if (playedList.length) {
-        // Rule 2: no payment record → anchor on current active play stretch.
-        // The anchor match day itself COUNTS (played without paying).
         const anchorPlayed = getCurrentStretchStart(playedList);
-        if (anchorPlayed) {
-          const fromRecorded = normRecordedDates.filter((d) => d >= anchorPlayed).length;
-          const fromPlayed = playedList.filter((d) => d >= anchorPlayed).length;
-          // Use whichever source actually has data; never fall back to 0.
-          unpaidDays = Math.max(1, fromRecorded || fromPlayed || 1);
-        } else {
-          unpaidDays = 1;
-        }
-      } else {
-        unpaidDays = 0;
+        const countFromAnchor = normRecordedDates.filter((d) => d >= anchorPlayed).length;
+        unpaidDays = anchorPlayed ? Math.max(1, countFromAnchor) : 0;
       }
 
       const overdue = unpaidDays >= 7;
-      const prevWarn = Number(warnMap[p.id] ?? 0);
-      // Auto-derive level when overdue but the DB has none (7+ → 1, 14+ → 2, 21+ → 3).
-      const effectiveWarn = overdue
-        ? (prevWarn || Math.min(3, Math.max(1, Math.floor((unpaidDays - 7) / 7) + 1)))
-        : 0;
-
       return {
         ...p,
         balance: bal[p.id],
-        warning_level: effectiveWarn,
+        warning_level: overdue ? (warnMap[p.id] ?? 0) : 0,
         unpaidDays,
         overdue,
       };
     })
     .sort(warnSort);
-
-  // Clear stale warnings for players who are still pending but no longer overdue.
-  const staleWarn = pendingList.filter((p) => !p.overdue && Number(warnMap[p.id] ?? 0) > 0);
-  if (staleWarn.length) {
-    await Promise.all(staleWarn.map((p) =>
-      c.from("fund")
-        .update({ warning_level: 0, updated_at: new Date().toISOString() })
-        .eq("player_id", p.id)
-    ));
-  }
 
   const extraList = players
     .filter((p) => (bal[p.id] ?? 0) > 0)
