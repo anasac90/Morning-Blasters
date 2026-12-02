@@ -664,6 +664,24 @@ async function drawAdminFundImage(kind, { cur, prevBalance, ft, ht, free, collec
 /* ---------- Fund ---------- */
 async function fundPane() {
   $("#pane").innerHTML = `<div class="card muted">Loading fund details…</div>`;
+
+  // Fetch all fund_payments dates so last-paid is accurate even beyond top 25
+  const { data: allPayDates } = await c
+    .from("fund_payments")
+    .select("player_id,paid_date")
+    .order("paid_date", { ascending: false });
+
+  const lastPaidMap = {};
+  for (const r of safeFundRows) {
+    if (r.last_paid_date) lastPaidMap[r.player_id] = r.last_paid_date;
+  }
+  for (const p of allPayDates ?? []) {
+    if (!p.paid_date) continue;
+    if (!lastPaidMap[p.player_id] || p.paid_date > lastPaidMap[p.player_id]) {
+      lastPaidMap[p.player_id] = p.paid_date;
+    }
+  }
+
   const [
     { data: fundRows, error },
     { data: recentPayments, error: payErr },
@@ -693,7 +711,12 @@ async function fundPane() {
 
   // 1. Committee Fund Details (mirrors User view)
   const daily = fData?.daily ?? [];
-  const cur = daily[0];
+  let admFundDate = "";
+  if (!admFundDate || !daily.some((d) => d.date === admFundDate)) {
+    admFundDate = daily[0]?.date ?? "";
+  }
+  const curIdx = daily.findIndex((d) => d.date === admFundDate);
+  const cur = curIdx >= 0 ? daily[curIdx] : daily[0];
   let overallHtml = "";
   if (cur) {
     const { ft, ht, free } = cur.counts ?? { ft: 0, ht: 0, free: 0 };
@@ -709,6 +732,12 @@ async function fundPane() {
           <h3>🏦 Committee Fund Details (${dayFmt(cur.date)})</h3>
           <button class="btn-wa" data-adm-share="overall">📤 Share Image</button>
         </div>
+        <div class="fund-date-row">
+        <label class="muted" for="adm-fdate">Date:</label>
+        <select id="adm-fdate">
+          ${daily.map((d) => `<option value="${d.date}" ${d.date === cur.date ? "selected" : ""}>${dayFmt(d.date)}</option>`).join("")}
+        </select>
+      </div>
         <div class="fund-grid">
           <div class="fund-box">
             <span>💵 Cash in Hand</span>
@@ -750,7 +779,7 @@ async function fundPane() {
   const pendingList = players
     .filter((p) => (bal[p.id] ?? 0) < 0)
     .map((p) => {
-      const since = rowMap[p.id]?.last_paid_date;
+      const since = lastPaidMap[p.id];
       const unpaidDays = since
         ? recordedDates.filter((d) => d > since).length
         : recordedDates.length;
@@ -845,6 +874,13 @@ async function fundPane() {
       <div class="scroll"><table id="ft"></table></div>
     </div>`;
 
+  const admDateSel = $("#adm-fdate");
+  if (admDateSel) {
+    admDateSel.onchange = () => {
+      admFundDate = admDateSel.value;
+      fundPane();
+    };
+  }
   const sharePayload = {
     cur,
     prevBalance: cur ? (daily[1] ? daily[1].actual : cur.actual - (cur.counts?.ft ?? 0) * FEES.FT - (cur.counts?.ht ?? 0) * FEES.HT + GROUND_FEE - cur.income + cur.expenses) : 0,

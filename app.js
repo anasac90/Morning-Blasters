@@ -785,18 +785,22 @@ async function fund() {
   const daily = monthDaily.length ? monthDaily : allDaily;
   if (!fundDate || !daily.some((d) => d.date === fundDate)) fundDate = daily[0]?.date ?? "";
   const info = calcDailyFund(daily, fundDate);
+  const selDateLabel = info?.cur?.date ? dayName(info.cur.date) : "";
+
+  const dateBarHtml = daily.length ? `
+    <div class="card fund-date-row" style="margin-bottom:12px">
+      <label class="muted" for="fdate">Date:</label>
+      <select id="fdate">${daily.map((d) => `<option value="${d.date}" ${d.date === (info?.cur?.date ?? "") ? "selected" : ""}>${dayName(d.date)}</option>`).join("")}</select>
+    </div>` : "";
 
   const overallHtml = info ? `
     <section class="card fund-overall">
       <div class="fund-sec-head">
         <div>
-          <h3>🏦 Committee Fund Details</h3>
+          <h3>Overall Balance on ${esc(selDateLabel)}</h3>
+          <small class="muted">Committee Fund Details</small>
         </div>
         <button class="btn-wa" data-share-fund="overall">📤 Share Image</button>
-      </div>
-      <div class="fund-date-row">
-        <label class="muted" for="fdate">Date:</label>
-        <select id="fdate">${daily.map((d) => `<option value="${d.date}" ${d.date === info.cur.date ? "selected" : ""}>${dayName(d.date)}</option>`).join("")}</select>
       </div>
 
       <div class="fund-grid">
@@ -853,22 +857,29 @@ async function fund() {
       </div>`;
     }).join("") || "<p class='muted'>Nobody</p>";
 
-  return `${overallHtml}
+  const indHeading = selDateLabel ? `Individual Balance on ${esc(selDateLabel)}` : "Individual Balance";
+
+  return `${dateBarHtml}${overallHtml}
     <div class="card lead">
       <div class="fund-sec-head">
-        <h3>⏳ Fund Pending List (${pending.length} · <span class="red">${absRs(sum(pending))}</span>)</h3>
+        <div>
+          <h3>${indHeading}</h3>
+          <small class="muted">⏳ Fund Pending List (${pending.length} · <span class="red">${absRs(sum(pending))}</span>)</small>
+        </div>
         <button class="btn-wa" data-share-fund="pending">📤 Share Image</button>
       </div>
       ${rows(pending, "red", true)}
     </div>
     <div class="card lead">
       <div class="fund-sec-head">
-        <h3>💰 Extra Paid List (${extra.length} · <span class="green">${absRs(sum(extra))}</span>)</h3>
+        <div>
+          <h3>${indHeading}</h3>
+          <small class="muted">💰 Extra Paid List (${extra.length} · <span class="green">${absRs(sum(extra))}</span>)</small>
+        </div>
         <button class="btn-wa" data-share-fund="extra">📤 Share Image</button>
       </div>
       ${rows(extra, "green")}
-    </div>
-    ${f.asOf ? `<p class="muted" style="text-align:center">Individual balances as of ${dayName(f.asOf)}</p>` : ""}`;
+    </div>`;
 }
 
 async function drawFundImage(kind) {
