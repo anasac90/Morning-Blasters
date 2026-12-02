@@ -661,15 +661,37 @@ async function drawAdminFundImage(kind, { cur, prevBalance, ft, ht, free, collec
   return cv;
 }
 
+let admFundDate = "";
+
 /* ---------- Fund ---------- */
 async function fundPane() {
   $("#pane").innerHTML = `<div class="card muted">Loading fund details…</div>`;
 
-  // Fetch all fund_payments dates so last-paid is accurate even beyond top 25
-  const { data: allPayDates } = await c
-    .from("fund_payments")
-    .select("player_id,paid_date")
-    .order("paid_date", { ascending: false });
+  const [
+    { data: fundRows, error },
+    { data: recentPayments, error: payErr },
+    { data: allPayDates },
+    fData,
+    recordedDates,
+  ] = await Promise.all([
+    c.from("fund").select("player_id,balance,as_of,warning_level,last_paid_date"),
+    c.from("fund_payments")
+      .select("id,player_id,amount,previous_balance,new_balance,paid_date,note,created_at,players(name)")
+      .order("paid_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(25),
+    c.from("fund_payments").select("player_id,paid_date").order("paid_date", { ascending: false }),
+    getFund().catch(() => null),
+    getRecordedMatchDates().catch(() => []),
+  ]);
+
+  if (error) return ($("#pane").innerHTML = `<div class="card">${esc(error.message)}</div>`);
+  if (payErr) return ($("#pane").innerHTML = `<div class="card">${esc(payErr.message)}</div>`);
+
+  const safeFundRows = fundRows ?? [];
+  const rowMap = Object.fromEntries(safeFundRows.map((r) => [r.player_id, r]));
+  const bal = Object.fromEntries(safeFundRows.map((r) => [r.player_id, Number(r.balance)]));
+  const warnMap = Object.fromEntries(safeFundRows.map((r) => [r.player_id, Number(r.warning_level ?? 0)]));
 
   const lastPaidMap = {};
   for (const r of safeFundRows) {
@@ -682,36 +704,12 @@ async function fundPane() {
     }
   }
 
-  const [
-    { data: fundRows, error },
-    { data: recentPayments, error: payErr },
-    fData,
-    recordedDates,
-  ] = await Promise.all([
-    c.from("fund").select("player_id,balance,as_of,warning_level,last_paid_date"),
-    c.from("fund_payments")
-      .select("id,player_id,amount,previous_balance,new_balance,paid_date,note,created_at,players(name)")
-      .order("paid_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(25),
-    getFund().catch(() => null),
-    getRecordedMatchDates().catch(() => []),
-  ]);
-  if (error) return ($("#pane").innerHTML = `<div class="card">${esc(error.message)}</div>`);
-  if (payErr) return ($("#pane").innerHTML = `<div class="card">${esc(payErr.message)}</div>`);
-
-  const safeFundRows = fundRows ?? [];
-  const rowMap = Object.fromEntries(safeFundRows.map((r) => [r.player_id, r]));
-  const bal = Object.fromEntries(safeFundRows.map((r) => [r.player_id, Number(r.balance)]));
-  const warnMap = Object.fromEntries(safeFundRows.map((r) => [r.player_id, Number(r.warning_level ?? 0)]));
-
   const rs = (v) => (v < 0 ? "−₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
   const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
   const dayFmt = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
   // 1. Committee Fund Details (mirrors User view)
   const daily = fData?.daily ?? [];
-  let admFundDate = "";
   if (!admFundDate || !daily.some((d) => d.date === admFundDate)) {
     admFundDate = daily[0]?.date ?? "";
   }
@@ -722,7 +720,7 @@ async function fundPane() {
     const { ft, ht, free } = cur.counts ?? { ft: 0, ht: 0, free: 0 };
     const collection = ft * FEES.FT + ht * FEES.HT;
     const surplus = collection - GROUND_FEE;
-    const prevRow = daily[1];
+    const prevRow = daily[curIdx + 1];
     const prevBalance = prevRow ? prevRow.actual : cur.actual - surplus - cur.income + cur.expenses;
     const inHand = cur.actual - cur.pending;
 
@@ -733,11 +731,11 @@ async function fundPane() {
           <button class="btn-wa" data-adm-share="overall">📤 Share Image</button>
         </div>
         <div class="fund-date-row">
-        <label class="muted" for="adm-fdate">Date:</label>
-        <select id="adm-fdate">
-          ${daily.map((d) => `<option value="${d.date}" ${d.date === cur.date ? "selected" : ""}>${dayFmt(d.date)}</option>`).join("")}
-        </select>
-      </div>
+          <label class="muted" for="adm-fdate">Date:</label>
+          <select id="adm-fdate">
+            ${daily.map((d) => `<option value="${d.date}" ${d.date === cur.date ? "selected" : ""}>${dayFmt(d.date)}</option>`).join("")}
+          </select>
+        </div>
         <div class="fund-grid">
           <div class="fund-box">
             <span>💵 Cash in Hand</span>
@@ -881,9 +879,10 @@ async function fundPane() {
       fundPane();
     };
   }
+
   const sharePayload = {
     cur,
-    prevBalance: cur ? (daily[1] ? daily[1].actual : cur.actual - (cur.counts?.ft ?? 0) * FEES.FT - (cur.counts?.ht ?? 0) * FEES.HT + GROUND_FEE - cur.income + cur.expenses) : 0,
+    prevBalance: cur ? (daily[curIdx + 1] ? daily[curIdx + 1].actual : cur.actual - (cur.counts?.ft ?? 0) * FEES.FT - (cur.counts?.ht ?? 0) * FEES.HT + GROUND_FEE - cur.income + cur.expenses) : 0,
     ft: cur?.counts?.ft ?? 0,
     ht: cur?.counts?.ht ?? 0,
     free: cur?.counts?.free ?? 0,
