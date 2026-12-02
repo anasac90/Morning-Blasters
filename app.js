@@ -782,14 +782,22 @@ async function fund() {
   const isLatestDate = !activeDate || activeDate === (daily[0]?.date ?? activeDate);
 
   if (!fundHistCache && c) {
-    const [{ data: payments }, { data: matchRows }] = await Promise.all([
-      c.from("fund_payments").select("player_id,amount,paid_date").catch(() => ({ data: [] })),
-      c.from("match_players").select("player_id,time,is_gk,position,matches(date)").catch(() => ({ data: [] })),
-    ]);
-    fundHistCache = {
-      payments: payments ?? [],
-      matchRows: matchRows ?? [],
-    };
+    let payments = [];
+    let matchRows = [];
+    if (!fundHistCache && c) {
+      try {
+        const [payRes, matchRes] = await Promise.all([
+          c.from("fund_payments").select("player_id,amount,paid_date"),
+          c.from("match_players").select("player_id,time,is_gk,position,matches(date)"),
+        ]);
+        payments = payRes.data ?? [];
+        matchRows = matchRes.data ?? [];
+      } catch {
+        payments = [];
+        matchRows = [];
+      }
+      fundHistCache = { payments, matchRows };
+    }
   }
 
   const feeForRow = (r) => {
