@@ -769,7 +769,10 @@ async function fund() {
   if (!f || (!f.items.length && !f.daily?.length)) return `<div class="card muted">No fund details yet.</div>`;
   fundCache = f;
 
-  const pending = f.items.filter((x) => x.balance < 0).sort((x, y) => x.balance - y.balance);
+  const byWarnAndAmt = (a, b) =>
+    (b.warning_level ?? 0) - (a.warning_level ?? 0) || a.balance - b.balance;
+
+  const pending = f.items.filter((x) => x.balance < 0).sort(byWarnAndAmt);
   const extra = f.items.filter((x) => x.balance > 0).sort((x, y) => y.balance - x.balance);
   f.items.forEach((x) => x.photo && !photos[x.name] && (photos[x.name] = x.photo));
 
@@ -834,7 +837,21 @@ async function fund() {
       </div>
     </section>` : "";
 
-  const rows = (l, cls) => l.map((x) => `<div class="row">${avatar(x.name)} ${plink(x.name)}<span class="val ${cls}">${absRs(x.balance)}</span></div>`).join("") || "<p class='muted'>Nobody</p>";
+  const warnBadge = (lvl) =>
+    lvl === 3 ? `<span class="warn-pill lv3">Warning-3</span>` :
+      lvl === 2 ? `<span class="warn-pill lv2">Warning-2</span>` :
+        lvl === 1 ? `<span class="warn-pill lv1">Warning-1</span>` : "";
+
+  const rows = (l, cls, showWarn = false) =>
+    l.map((x) => {
+      const wl = showWarn ? (x.warning_level ?? 0) : 0;
+      return `<div class="row ${wl ? `warn-lv-${wl}` : ""}">
+        ${avatar(x.name)}
+        ${plink(x.name)}
+        ${showWarn ? warnBadge(wl) : ""}
+        <span class="val ${cls}">${absRs(x.balance)}</span>
+      </div>`;
+    }).join("") || "<p class='muted'>Nobody</p>";
 
   return `${overallHtml}
     <div class="card lead">
@@ -842,7 +859,7 @@ async function fund() {
         <h3>⏳ Fund Pending List (${pending.length} · <span class="red">${absRs(sum(pending))}</span>)</h3>
         <button class="btn-wa" data-share-fund="pending">📤 Share Image</button>
       </div>
-      ${rows(pending, "red")}
+      ${rows(pending, "red", true)}
     </div>
     <div class="card lead">
       <div class="fund-sec-head">
@@ -890,7 +907,6 @@ async function drawFundImage(kind) {
     ctx.fillText("MORNING BLASTERS", W / 2, 46);
 
     if (badgeText) {
-      // Highlighted pill for PENDING FUND LIST (Red) or EXTRA PAID LIST (Green)
       ctx.font = "900 24px system-ui, sans-serif";
       const tw = ctx.measureText(badgeText).width + 44;
       rrect(ctx, (W - tw) / 2, 60, tw, 40, 999);
@@ -1013,12 +1029,14 @@ async function drawFundImage(kind) {
 
   // Pending or Extra Paid player list image
   const isPend = kind === "pending";
+  const byWarnAndAmt = (a, b) =>
+    (b.warning_level ?? 0) - (a.warning_level ?? 0) || a.balance - b.balance;
+
   const list = fundCache.items
     .filter((x) => (isPend ? x.balance < 0 : x.balance > 0))
-    .sort((a, b) => (isPend ? a.balance - b.balance : b.balance - a.balance));
+    .sort((a, b) => (isPend ? byWarnAndAmt(a, b) : b.balance - a.balance));
   const total = Math.abs(list.reduce((t, x) => t + x.balance, 0));
 
-  // Preload player avatars
   const imgEntries = await Promise.all(list.map(async (x) => [x.name, await loadImg(x.photo || photos[x.name])]));
   const imgMap = Object.fromEntries(imgEntries);
 
@@ -1080,6 +1098,12 @@ async function drawFundImage(kind) {
   rrect(ctx, pad, 166, W - pad * 2, Math.max(list.length, 1) * rowH + 20, 16);
   ctx.fillStyle = "#1a2430"; ctx.fill();
 
+  const warnStyles = {
+    1: { bg: "rgba(234, 179, 8, 0.18)", pill: "#ca8a04", label: "WARNING-1" },
+    2: { bg: "rgba(249, 115, 22, 0.22)", pill: "#ea580c", label: "WARNING-2" },
+    3: { bg: "rgba(239, 68, 68, 0.26)", pill: "#dc2626", label: "WARNING-3" },
+  };
+
   let y = 176;
   if (!list.length) {
     ctx.textAlign = "center"; ctx.fillStyle = "#9aa7b2"; ctx.font = "600 22px system-ui, sans-serif";
@@ -1089,6 +1113,13 @@ async function drawFundImage(kind) {
       if (i > 0) {
         ctx.fillStyle = "rgba(255,255,255,0.07)";
         ctx.fillRect(pad + 20, y, W - pad * 2 - 40, 1);
+      }
+
+      const wl = isPend ? (x.warning_level ?? 0) : 0;
+      if (wl && warnStyles[wl]) {
+        rrect(ctx, pad + 10, y + 3, W - pad * 2 - 20, rowH - 6, 10);
+        ctx.fillStyle = warnStyles[wl].bg;
+        ctx.fill();
       }
 
       // Rank number
@@ -1123,7 +1154,7 @@ async function drawFundImage(kind) {
       // Avatar border ring
       ctx.beginPath();
       ctx.arc(ax, ay, ar, 0, Math.PI * 2);
-      ctx.strokeStyle = accent;
+      ctx.strokeStyle = wl && warnStyles[wl] ? warnStyles[wl].pill : accent;
       ctx.lineWidth = 2;
       ctx.stroke();
 
@@ -1132,6 +1163,21 @@ async function drawFundImage(kind) {
       ctx.fillStyle = "#e8eef3";
       ctx.font = "600 22px system-ui, sans-serif";
       ctx.fillText(x.name, pad + 130, y + 40);
+
+      // Warning pill next to name
+      if (wl && warnStyles[wl]) {
+        const nameW = ctx.measureText(x.name).width;
+        const bx = pad + 142 + nameW;
+        const badgeTxt = warnStyles[wl].label;
+        ctx.font = "800 13px system-ui, sans-serif";
+        const bw = ctx.measureText(badgeTxt).width + 18;
+        rrect(ctx, bx, y + 20, bw, 24, 999);
+        ctx.fillStyle = warnStyles[wl].pill;
+        ctx.fill();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(badgeTxt, bx + bw / 2, y + 36);
+      }
 
       // Amount
       ctx.textAlign = "right";

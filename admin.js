@@ -1,4 +1,4 @@
-import { live, sb } from "./api.js?v=7";
+import { live, sb, getFund } from "./api.js?v=7";
 import { drawLineup, shareCanvas } from "./share.js?v=7";
 import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=7";
 
@@ -435,24 +435,208 @@ async function preview() {
   $("#cv").replaceChildren(cv, note);
 }
 
+// Count recorded match dates (each recorded date = 1 day)
+async function getRecordedMatchDates() {
+  const { data: mRows, error } = await c
+    .from("matches")
+    .select("date")
+    .order("date", { ascending: false });
+  if (error) throw error;
+  return [...new Set((mRows ?? []).map((m) => m.date))];
+}
+
+const warnSort = (a, b) =>
+  (b.warning_level ?? 0) - (a.warning_level ?? 0) || a.balance - b.balance;
+
 /* ---------- Fund ---------- */
 async function fundPane() {
-  const { data, error } = await c.from("fund").select("player_id,balance,as_of");
+  $("#pane").innerHTML = `<div class="card muted">Loading fund details…</div>`;
+  const [{ data, error }, fData, recordedDates] = await Promise.all([
+    c.from("fund").select("player_id,balance,as_of,warning_level,last_paid_date"),
+    getFund().catch(() => null),
+    getRecordedMatchDates().catch(() => []),
+  ]);
   if (error) return ($("#pane").innerHTML = `<div class="card">${esc(error.message)}</div>`);
+
+  const rowMap = Object.fromEntries(data.map((r) => [r.player_id, r]));
   const bal = Object.fromEntries(data.map((r) => [r.player_id, Number(r.balance)]));
-  $("#pane").innerHTML = `<div class="card"><p class="muted">Balance: negative = pending to pay, positive = paid extra. Normally this is filled by the Excel sync; edit here only to correct something. Changes save automatically.</p>
-    <div class="rowf"><input type="text" id="ff" placeholder="Search player…"></div><div class="scroll"><table id="ft"></table></div></div>`;
-  const draw = () => {
+  const warnMap = Object.fromEntries(data.map((r) => [r.player_id, Number(r.warning_level ?? 0)]));
+
+  const rs = (v) => (v < 0 ? "−₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
+  const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
+  const dayFmt = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+  // 1. Committee Fund Details (mirrors User view)
+  const daily = fData?.daily ?? [];
+  const cur = daily[0];
+  let overallHtml = "";
+  if (cur) {
+    const { ft, ht, free } = cur.counts ?? { ft: 0, ht: 0, free: 0 };
+    const collection = ft * FEES.FT + ht * FEES.HT;
+    const surplus = collection - GROUND_FEE;
+    const prevRow = daily[1];
+    const prevBalance = prevRow ? prevRow.actual : cur.actual - surplus - cur.income + cur.expenses;
+    const inHand = cur.actual - cur.pending;
+
+    overallHtml = `
+      <section class="card fund-overall">
+        <div class="fund-sec-head">
+          <h3>🏦 Committee Fund Details (${dayFmt(cur.date)})</h3>
+        </div>
+        <div class="fund-grid">
+          <div class="fund-box">
+            <span>💵 Cash in Hand</span>
+            <b class="${inHand < 0 ? "red" : "green"}">${rs(inHand)}</b>
+            <small class="muted">Committee cash available</small>
+          </div>
+          <div class="fund-box">
+            <span>⏳ Pending Fund</span>
+            <b class="red">${absRs(cur.pending)}</b>
+            <small class="muted">To collect from players</small>
+          </div>
+          <div class="fund-box main">
+            <span>🏦 Actual Committee Balance (Cash + Pending)</span>
+            <b class="${cur.actual < 0 ? "red" : "green"}">${rs(cur.actual)}</b>
+          </div>
+        </div>
+        <div class="fund-calc">
+          <div class="fund-calc-title">DAILY CALCULATION</div>
+          <div class="fc-row"><span>Previous Committee Balance</span><b>${rs(prevBalance)}</b></div>
+          <div class="fc-row">
+            <span>Daily Collection <small class="muted">(${ft} FT×₹${FEES.FT} + ${ht} HT×₹${FEES.HT}${free ? ` · ${free} Free` : ""})</small></span>
+            <b class="green">+${absRs(collection)}</b>
+          </div>
+          <div class="fc-row"><span>Ground Fee</span><b class="red">−${absRs(GROUND_FEE)}</b></div>
+          <div class="fc-row fc-sub"><span>Daily Balance</span><b class="${surplus < 0 ? "red" : "green"}">${surplus >= 0 ? "+" : ""}${rs(surplus)}</b></div>
+          ${cur.income ? `<div class="fc-row"><span>Other Income</span><b class="green">+${absRs(cur.income)}</b></div>` : ""}
+          ${cur.expenses ? `<div class="fc-row"><span>Other Expenses</span><b class="red">−${absRs(cur.expenses)}</b></div>` : ""}
+          <div class="fc-row fc-total"><span>Current Committee Balance</span><b class="${cur.actual < 0 ? "red" : "green"}">${rs(cur.actual)}</b></div>
+        </div>
+        <div class="fund-adv-note">
+          <span>💰 Players' Extra Money:</span>
+          <b class="green">${absRs(cur.advance)}</b>
+          <small class="muted">(not included in committee balance)</small>
+        </div>
+      </section>`;
+  }
+
+  // 2. Pending players with unpaid played-days count + Warning selector
+  const pendingList = players
+    .filter((p) => (bal[p.id] ?? 0) < 0)
+    .map((p) => {
+      const since = rowMap[p.id]?.last_paid_date;
+      const unpaidDays = since
+        ? recordedDates.filter((d) => d > since).length
+        : recordedDates.length;
+      return {
+        ...p,
+        balance: bal[p.id],
+        warning_level: warnMap[p.id] ?? 0,
+        unpaidDays,
+      };
+    })
+    .sort(warnSort);
+
+  const extraList = players
+    .filter((p) => (bal[p.id] ?? 0) > 0)
+    .map((p) => ({ ...p, balance: bal[p.id] }))
+    .sort((a, b) => b.balance - a.balance);
+
+  const pendSum = Math.abs(pendingList.reduce((t, x) => t + x.balance, 0));
+  const extraSum = extraList.reduce((t, x) => t + x.balance, 0);
+
+  const warnOpts = (curW) => [
+    `<option value="0" ${curW === 0 ? "selected" : ""}>No Warning</option>`,
+    `<option value="1" ${curW === 1 ? "selected" : ""}>⚠️ Warning-1</option>`,
+    `<option value="2" ${curW === 2 ? "selected" : ""}>🟠 Warning-2</option>`,
+    `<option value="3" ${curW === 3 ? "selected" : ""}>🔴 Warning-3</option>`,
+  ].join("");
+
+  const pendRowsHtml = pendingList.length
+    ? pendingList.map((p) => {
+      const overdue = p.unpaidDays >= 7;
+      return `<div class="row warn-lv-${p.warning_level}">
+          ${p.photo_url ? `<img class="av" src="${esc(p.photo_url)}">` : `<span class="av">${esc(p.name[0])}</span>`}
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:600">${esc(p.name)}</div>
+            <div style="font-size:.76rem" class="${overdue ? "red" : "muted"}">
+              ${p.unpaidDays} played day${p.unpaidDays === 1 ? "" : "s"} unpaid${overdue ? " · ⚠️ 7+ days overdue" : ""}
+            </div>
+          </div>
+          <select data-warn="${p.id}" aria-label="Warning level for ${esc(p.name)}">${warnOpts(p.warning_level)}</select>
+          <span class="val red" style="min-width:64px;text-align:right">${absRs(p.balance)}</span>
+        </div>`;
+    }).join("")
+    : `<p class="muted">Nobody</p>`;
+
+  const extraRowsHtml = extraList.length
+    ? extraList.map((p) => `<div class="row">
+        ${p.photo_url ? `<img class="av" src="${esc(p.photo_url)}">` : `<span class="av">${esc(p.name[0])}</span>`}
+        <span style="flex:1;font-weight:600">${esc(p.name)}</span>
+        <span class="val green">${absRs(p.balance)}</span>
+      </div>`).join("")
+    : `<p class="muted">Nobody</p>`;
+
+  $("#pane").innerHTML = `${overallHtml}
+    <div class="card lead">
+      <div class="fund-sec-head">
+        <h3>⏳ Fund Pending List (${pendingList.length} · <span class="red">${absRs(pendSum)}</span>)</h3>
+      </div>
+      ${pendRowsHtml}
+    </div>
+    <div class="card lead">
+      <div class="fund-sec-head">
+        <h3>💰 Extra Paid List (${extraList.length} · <span class="green">${absRs(extraSum)}</span>)</h3>
+      </div>
+      ${extraRowsHtml}
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">✏️ Edit Player Balances</h3>
+      <p class="muted">Balance: negative = pending to pay, positive = paid extra. Setting balance ≥ 0 automatically clears warnings.</p>
+      <div class="rowf"><input type="text" id="ff" placeholder="Search player…"></div>
+      <div class="scroll"><table id="ft"></table></div>
+    </div>`;
+
+  // Save Warning-1 / 2 / 3 changes immediately and re-sort
+  document.querySelectorAll("[data-warn]").forEach((selEl) => {
+    selEl.onchange = async () => {
+      const pid = selEl.dataset.warn;
+      const lvl = Number(selEl.value);
+      const { error: wErr } = await c
+        .from("fund")
+        .update({ warning_level: lvl, updated_at: new Date().toISOString() })
+        .eq("player_id", pid);
+      if (wErr) return alert(wErr.message);
+      fundPane();
+    };
+  });
+
+  const drawEditTable = () => {
     const f = $("#ff").value.toLowerCase();
-    $("#ft").innerHTML = `<tr><th>Player</th><th>Balance (₹)</th></tr>` + [...players].sort((a, b) => (bal[a.id] ?? 0) - (bal[b.id] ?? 0)).filter((p) => p.name.toLowerCase().includes(f) && (f || bal[p.id])).map((p) =>
-      `<tr><td>${esc(p.name)}</td><td><input type="number" data-f="${p.id}" value="${bal[p.id] ?? 0}" style="width:110px"></td></tr>`).join("");
+    $("#ft").innerHTML = `<tr><th>Player</th><th>Balance (₹)</th></tr>` + [...players]
+      .sort((a, b) => (bal[a.id] ?? 0) - (bal[b.id] ?? 0))
+      .filter((p) => p.name.toLowerCase().includes(f) && (f || bal[p.id]))
+      .map((p) => `<tr><td>${esc(p.name)}</td><td><input type="number" data-f="${p.id}" value="${bal[p.id] ?? 0}" style="width:110px"></td></tr>`)
+      .join("");
+
     document.querySelectorAll("[data-f]").forEach((i) => (i.onchange = async () => {
-      const v = Number(i.value) || 0; bal[i.dataset.f] = v;
-      const { error } = await c.from("fund").upsert({ player_id: i.dataset.f, balance: v, as_of: today(), updated_at: new Date().toISOString() }, { onConflict: "player_id" });
-      if (error) alert(error.message);
+      const v = Number(i.value) || 0;
+      const pid = i.dataset.f;
+      const cleared = v >= 0;
+      const patch = {
+        player_id: pid,
+        balance: v,
+        as_of: today(),
+        updated_at: new Date().toISOString(),
+        ...(cleared ? { warning_level: 0, last_paid_date: today() } : {}),
+      };
+      const { error: uErr } = await c.from("fund").upsert(patch, { onConflict: "player_id" });
+      if (uErr) return alert(uErr.message);
+      fundPane();
     }));
   };
-  $("#ff").oninput = draw; draw();
+  $("#ff").oninput = drawEditTable;
+  drawEditTable();
 }
 
 /* ---------- Import old Excel data (data/*.json) ---------- */

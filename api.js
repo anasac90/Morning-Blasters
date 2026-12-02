@@ -49,11 +49,12 @@ export async function getFund() {
   if (!live) { try { return await (await fetch("data/fund.json")).json(); } catch { return null; } }
   const c = await sb();
   const [{ data, error }, { data: daily, error: e2 }] = await Promise.all([
-    c.from("fund").select("balance,as_of,players(name,photo_url)").neq("balance", 0),
+    c.from("fund").select("player_id,balance,as_of,warning_level,last_paid_date,players(name,photo_url)").neq("balance", 0),
     c.from("fund_daily").select("date,actual_balance,pending,advance,other_income,expenses").order("date", { ascending: false }),
   ]);
   if (error) throw error;
   if (e2) throw e2;
+
 
   const dates = (daily ?? []).map((r) => r.date);
   const countsByDate = {};
@@ -81,7 +82,14 @@ export async function getFund() {
   const asOf = data.map((r) => r.as_of).filter(Boolean).sort().pop() ?? null;
   return {
     asOf,
-    items: data.map((r) => ({ name: r.players.name, photo: r.players.photo_url, balance: Number(r.balance) })),
+    items: data.map((r) => ({
+      playerId: r.player_id,
+      name: r.players.name,
+      photo: r.players.photo_url,
+      balance: Number(r.balance),
+      warning_level: Number(r.warning_level ?? 0),
+      last_paid_date: r.last_paid_date ?? null,
+    })),
     daily: (daily ?? []).map((r) => ({
       date: r.date,
       actual: Number(r.actual_balance),
