@@ -698,21 +698,36 @@ async function fundPane() {
   const bal = Object.fromEntries(safeFundRows.map((r) => [r.player_id, Number(r.balance)]));
   const warnMap = Object.fromEntries(safeFundRows.map((r) => [r.player_id, Number(r.warning_level ?? 0)]));
 
+  const toIsoDay = (val) => {
+    if (!val) return "";
+    const s = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const m = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : s.slice(0, 10);
+  };
+
+  const normRecordedDates = [...new Set((recordedDates ?? []).map(toIsoDay).filter(Boolean))];
+
   // Latest payment record per player (newest paid_date, then newest created_at)
   const latestPayByPlayer = {};
   for (const p of allPayRows ?? []) {
-    if (!p.player_id || !p.paid_date) continue;
-    if (!latestPayByPlayer[p.player_id]) {
-      latestPayByPlayer[p.player_id] = p;
+    const pid = p.player_id;
+    const pDay = toIsoDay(p.paid_date);
+    if (!pid || !pDay) continue;
+    const prev = latestPayByPlayer[pid];
+    if (!prev || pDay > prev._day || (pDay === prev._day && (p.created_at || "") > (prev.created_at || ""))) {
+      latestPayByPlayer[pid] = { ...p, _day: pDay };
     }
   }
 
-  // All match dates each player played
+  // All unique match dates each player played
   const playedDatesByPlayer = {};
   for (const mr of playerMatches ?? []) {
-    const mDate = mr.matches?.date;
-    if (!mr.player_id || !mDate) continue;
-    (playedDatesByPlayer[mr.player_id] ??= []).push(mDate);
+    const pid = mr.player_id;
+    const rawMatch = Array.isArray(mr.matches) ? mr.matches[0] : mr.matches;
+    const mDay = toIsoDay(rawMatch?.date);
+    if (!pid || !mDay) continue;
+    (playedDatesByPlayer[pid] ??= new Set()).add(mDay);
   }
 
   const rs = (v) => (v < 0 ? "−₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
@@ -789,31 +804,31 @@ async function fundPane() {
     .filter((p) => (bal[p.id] ?? 0) < 0)
     .map((p) => {
       const lastPay = latestPayByPlayer[p.id];
-      const fallbackLastPaid = rowMap[p.id]?.last_paid_date || null;
-      const playedList = (playedDatesByPlayer[p.id] ?? []).slice().sort();
+      const fallbackLastPaid = toIsoDay(rowMap[p.id]?.last_paid_date);
+      const playedList = [...(playedDatesByPlayer[p.id] ?? [])].sort();
 
       let unpaidDays = 0;
 
       if (lastPay) {
         if (Number(lastPay.new_balance ?? 0) < 0) {
           // Partial payment: still negative after paying -> count from last_paid_date
-          unpaidDays = recordedDates.filter((d) => d > lastPay.paid_date).length;
+          unpaidDays = normRecordedDates.filter((d) => d > lastPay._day).length;
         } else {
-          // Settled/extra (>= 0) on last payment -> anchor on first played date after last_paid_date
-          const anchorPlayed = playedList.find((d) => d > lastPay.paid_date);
+          // Balance was not < 0 after last payment -> anchor on first played date after last_paid_date
+          const anchorPlayed = playedList.find((d) => d > lastPay._day);
           if (anchorPlayed) {
-            unpaidDays = recordedDates.filter((d) => d >= anchorPlayed).length;
+            unpaidDays = normRecordedDates.filter((d) => d >= anchorPlayed).length;
           }
         }
       } else if (fallbackLastPaid) {
         const anchorPlayed = playedList.find((d) => d > fallbackLastPaid);
         unpaidDays = anchorPlayed
-          ? recordedDates.filter((d) => d >= anchorPlayed).length
-          : recordedDates.filter((d) => d > fallbackLastPaid).length;
+          ? normRecordedDates.filter((d) => d >= anchorPlayed).length
+          : normRecordedDates.filter((d) => d > fallbackLastPaid).length;
       } else if (playedList.length) {
         // Never paid -> anchor on earliest played date
         const firstPlayed = playedList[0];
-        unpaidDays = recordedDates.filter((d) => d >= firstPlayed).length;
+        unpaidDays = normRecordedDates.filter((d) => d >= firstPlayed).length;
       }
 
       const overdue = unpaidDays >= 7;
@@ -1006,7 +1021,6 @@ async function fundPane() {
   $("#ff").oninput = drawEditTable;
   drawEditTable();
 }
-
 /* ---------- Import old Excel data (data/*.json) ---------- */
 function importPane() {
   $("#pane").innerHTML = `<div class="card"><p>Imports every month listed in <code>data/months.json</code> (the converted Excel files) into the database. Safe to run again – matches are updated, not duplicated.</p>
