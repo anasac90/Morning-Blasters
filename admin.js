@@ -442,7 +442,7 @@ async function getRecordedMatchDates() {
     .select("date")
     .order("date", { ascending: false });
   if (error) throw error;
-  return [...new Set((mRows ?? []).map((m) => m.date))];
+  return [...new Set((mRows ?? []).map((m) => m.date).filter(Boolean))];
 }
 
 const warnSort = (a, b) =>
@@ -818,6 +818,18 @@ async function fundPane() {
       const fallbackLastPaid = toIsoDay(rowMap[p.id]?.last_paid_date);
       const playedList = [...(playedDatesByPlayer[p.id] ?? [])].sort();
 
+      // Start of current active play stretch (ignores isolated old dates >30 days apart)
+      const getCurrentStretchStart = (list) => {
+        if (!list.length) return "";
+        let start = list[0];
+        for (let i = 1; i < list.length; i++) {
+          const prevMs = Date.parse(list[i - 1] + "T00:00:00Z");
+          const curMs = Date.parse(list[i] + "T00:00:00Z");
+          if ((curMs - prevMs) / 86400000 > 30) start = list[i];
+        }
+        return start;
+      };
+
       let unpaidDays = 0;
       const effectivePayDay = lastPay?._day || fallbackLastPaid;
 
@@ -833,7 +845,8 @@ async function fundPane() {
         }
       } else if (playedList.length) {
         const anchorPlayed = getCurrentStretchStart(playedList);
-        unpaidDays = normRecordedDates.filter((d) => d >= anchorPlayed).length;
+        const countFromAnchor = normRecordedDates.filter((d) => d >= anchorPlayed).length;
+        unpaidDays = anchorPlayed ? Math.max(1, countFromAnchor) : 0;
       }
 
       const overdue = unpaidDays >= 7;
