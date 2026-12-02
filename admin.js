@@ -451,16 +451,28 @@ const warnSort = (a, b) =>
 /* ---------- Fund ---------- */
 async function fundPane() {
   $("#pane").innerHTML = `<div class="card muted">Loading fund details…</div>`;
-  const [{ data, error }, fData, recordedDates] = await Promise.all([
+  const [
+    { data: fundRows, error },
+    { data: recentPayments, error: payErr },
+    fData,
+    recordedDates,
+  ] = await Promise.all([
     c.from("fund").select("player_id,balance,as_of,warning_level,last_paid_date"),
+    c.from("fund_payments")
+      .select("id,player_id,amount,previous_balance,new_balance,paid_date,note,created_at,players(name)")
+      .order("paid_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(25),
     getFund().catch(() => null),
     getRecordedMatchDates().catch(() => []),
   ]);
   if (error) return ($("#pane").innerHTML = `<div class="card">${esc(error.message)}</div>`);
+  if (payErr) return ($("#pane").innerHTML = `<div class="card">${esc(payErr.message)}</div>`);
 
-  const rowMap = Object.fromEntries(data.map((r) => [r.player_id, r]));
-  const bal = Object.fromEntries(data.map((r) => [r.player_id, Number(r.balance)]));
-  const warnMap = Object.fromEntries(data.map((r) => [r.player_id, Number(r.warning_level ?? 0)]));
+  const safeFundRows = fundRows ?? [];
+  const rowMap = Object.fromEntries(safeFundRows.map((r) => [r.player_id, r]));
+  const bal = Object.fromEntries(safeFundRows.map((r) => [r.player_id, Number(r.balance)]));
+  const warnMap = Object.fromEntries(safeFundRows.map((r) => [r.player_id, Number(r.warning_level ?? 0)]));
 
   const rs = (v) => (v < 0 ? "−₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
   const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
@@ -520,20 +532,21 @@ async function fundPane() {
       </section>`;
   }
 
-  // 2. Pending players with unpaid played-days count + Warning selector
+  // 2. Pending players with unpaid match-days count + Warning selector
   const pendingList = players
     .filter((p) => (bal[p.id] ?? 0) < 0)
     .map((p) => {
       const since = rowMap[p.id]?.last_paid_date;
-      // Only count match days after last_paid_date (0 if no payment date recorded yet)
-      const unpaidDays = since ? recordedDates.filter((d) => d > since).length : 0;
-      const eligibleForWarning = unpaidDays >= 7;
+      const unpaidDays = since
+        ? recordedDates.filter((d) => d > since).length
+        : recordedDates.length;
+      const overdue = unpaidDays >= 7;
       return {
         ...p,
         balance: bal[p.id],
-        warning_level: eligibleForWarning ? (warnMap[p.id] ?? 0) : 0,
+        warning_level: overdue ? (warnMap[p.id] ?? 0) : 0,
         unpaidDays,
-        eligibleForWarning,
+        overdue,
       };
     })
     .sort(warnSort);
@@ -555,21 +568,20 @@ async function fundPane() {
 
   const pendRowsHtml = pendingList.length
     ? pendingList.map((p) => {
-      const overdue = p.unpaidDays >= 7;
-      return `<div class="row ${overdue && p.warning_level ? `warn-lv-${p.warning_level}` : ""}">
+      return `<div class="row ${p.overdue && p.warning_level ? `warn-lv-${p.warning_level}` : ""}">
         ${p.photo_url ? `<img class="av" src="${esc(p.photo_url)}">` : `<span class="av">${esc(p.name[0])}</span>`}
-          <div style="flex:1;min-width:0">
+        <div style="flex:1;min-width:0">
           <div style="font-weight:600">${esc(p.name)}</div>
-          <div style="font-size:.76rem" class="${overdue ? "red" : "muted"}">
-          ${p.unpaidDays} match day${p.unpaidDays === 1 ? "" : "s"} since last payment${overdue ? " · 7+ days unpaid" : ""}
+          <div style="font-size:.76rem" class="${p.overdue ? "red" : "muted"}">
+            ${p.unpaidDays} match day${p.unpaidDays === 1 ? "" : "s"} unpaid${p.overdue ? " · 7+ days overdue" : ""}
+          </div>
         </div>
-      </div>
-      ${overdue
+        ${p.overdue
           ? `<select data-warn="${p.id}" aria-label="Warning level for ${esc(p.name)}">${warnOpts(p.warning_level)}</select>`
           : `<span class="muted" style="font-size:.75rem">&lt; 7 days</span>`
         }
-      <span class="val red" style="min-width:64px;text-align:right">${absRs(p.balance)}</span>
-    </div>`;
+        <span class="val red" style="min-width:64px;text-align:right">${absRs(p.balance)}</span>
+      </div>`;
     }).join("")
     : `<p class="muted">Nobody</p>`;
 
@@ -580,6 +592,16 @@ async function fundPane() {
         <span class="val green">${absRs(p.balance)}</span>
       </div>`).join("")
     : `<p class="muted">Nobody</p>`;
+
+  const payRowsHtml = (recentPayments ?? []).length
+    ? recentPayments.map((r) => `<div class="row">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600">${esc(r.players?.name ?? "Player")}</div>
+          <div class="muted" style="font-size:.76rem">${esc(r.paid_date)}${r.note ? ` · ${esc(r.note)}` : ""}</div>
+        </div>
+        <span class="val green">+${absRs(r.amount)}</span>
+      </div>`).join("")
+    : `<p class="muted">No payment transactions recorded yet.</p>`;
 
   $("#pane").innerHTML = `${overallHtml}
     <div class="card lead">
@@ -594,6 +616,12 @@ async function fundPane() {
       </div>
       ${extraRowsHtml}
     </div>
+    <div class="card lead">
+      <div class="fund-sec-head">
+        <h3>🧾 Recent Payments</h3>
+      </div>
+      ${payRowsHtml}
+    </div>
     <div class="card">
       <h3 style="margin-top:0">✏️ Edit Player Balances</h3>
       <p class="muted">Balance: negative = pending to pay, positive = paid extra. Setting balance ≥ 0 automatically clears warnings.</p>
@@ -601,7 +629,6 @@ async function fundPane() {
       <div class="scroll"><table id="ft"></table></div>
     </div>`;
 
-  // Save Warning-1 / 2 / 3 changes immediately and re-sort
   document.querySelectorAll("[data-warn]").forEach((selEl) => {
     selEl.onchange = async () => {
       const pid = selEl.dataset.warn;
@@ -624,18 +651,39 @@ async function fundPane() {
       .join("");
 
     document.querySelectorAll("[data-f]").forEach((i) => (i.onchange = async () => {
-      const v = Number(i.value) || 0;
+      const newBal = Number(i.value) || 0;
       const pid = i.dataset.f;
-      const cleared = v >= 0;
-      const patch = {
+      const oldBal = Number(bal[pid] ?? 0);
+      const paidAmt = newBal > oldBal ? Number((newBal - oldBal).toFixed(2)) : 0;
+      const paidDate = today();
+      const cleared = newBal >= 0;
+
+      const fundPatch = {
         player_id: pid,
-        balance: v,
-        as_of: today(),
+        balance: newBal,
+        as_of: paidDate,
         updated_at: new Date().toISOString(),
-        ...(cleared ? { warning_level: 0, last_paid_date: today() } : {}),
+        ...(paidAmt > 0 ? { last_paid_date: paidDate } : {}),
+        ...(cleared ? { warning_level: 0 } : {}),
       };
-      const { error: uErr } = await c.from("fund").upsert(patch, { onConflict: "player_id" });
+
+      const { error: uErr } = await c
+        .from("fund")
+        .upsert(fundPatch, { onConflict: "player_id" });
       if (uErr) return alert(uErr.message);
+
+      if (paidAmt > 0) {
+        const { error: pErr } = await c.from("fund_payments").insert({
+          player_id: pid,
+          amount: paidAmt,
+          previous_balance: oldBal,
+          new_balance: newBal,
+          paid_date: paidDate,
+          note: cleared ? "Balance cleared / settled" : "Partial payment",
+        });
+        if (pErr) return alert(pErr.message);
+      }
+
       fundPane();
     }));
   };
