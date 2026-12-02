@@ -102,6 +102,20 @@ export async function getFund() {
   };
 }
 
+export async function getFundHistory() {
+  const [{ data: payments, error: pErr }, { data: matchRows, error: mErr }] = await Promise.all([
+    c.from("fund_payments").select("player_id,amount,paid_date"),
+    c.from("match_players").select("player_id,time,is_gk,position,matches(date)"),
+  ]);
+  if (pErr) throw pErr;
+  if (mErr) throw mErr;
+
+  return {
+    payments: payments ?? [],
+    matchRows: matchRows ?? [],
+  };
+}
+
 export async function getGallery() {
   const client = await sb();
   const { data, error } = await client

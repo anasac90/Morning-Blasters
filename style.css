@@ -1539,3 +1539,22 @@ dialog .grid b {
     display: none;
   }
 }
+
+.ind-fund-title {
+  margin: 0 0 12px;
+  font-size: 1.2rem;
+}
+
+.ind-sub-head {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.ind-sub-head.red {
+  color: var(--red, #ef4444);
+}
+
+.ind-sub-head.green {
+  color: var(--green, #22c55e);
+}

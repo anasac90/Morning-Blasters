@@ -1,7 +1,7 @@
-import { getMonths, getMonth, getFund, getGallery } from "./api.js?v=7";
+import { live, sb, getMonths, getMonth, getFund, getGallery, getFundHistory } from "./api.js?v=7";
 import { computeMonth, byRating, byPlayed } from "./stats.js?v=7";
 import { drawLineup, drawPlayerCard, shareCanvas, splitTeams } from "./share.js?v=7";
-
+import { FEES, GROUND_FEE } from "./stats.js?v=7";
 
 const $ = (s) => document.querySelector(s);
 const view = $("#view");
@@ -16,6 +16,8 @@ let matchLimit = 5;
 let data = null, tab = "matches", photos = {}, month = "";
 
 let fundCache = null, fundDate = "";
+const c = live ? await sb() : null;
+let fundHistCache = null;
 
 function shareText(text) {
   if (navigator.share) {
@@ -510,7 +512,7 @@ async function drawLeadersCollage() {
         ctx.fillStyle = "#ffffff";
         ctx.fillText(MEDALS[rank - 1], rx + 26, ry + 46);
 
-        // Avatar (radius 27 = 54px diameter, up from 44px)
+        // Avatar
         const ax = rx + 78, ay = ry + rowH / 2, ar = 35;
         const img = imgMap[p.name];
         ctx.save();
@@ -540,7 +542,7 @@ async function drawLeadersCollage() {
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
-        // Value pill (measure first so name never overlaps it)
+        // Value pill
         const valText = c.val(p);
         ctx.font = "800 17px system-ui, sans-serif";
         const vw = Math.max(ctx.measureText(valText).width + 22, 68);
@@ -552,7 +554,7 @@ async function drawLeadersCollage() {
         ctx.fillStyle = "#ffffff";
         ctx.fillText(valText, vx + vw / 2, vy + 23);
 
-        // Player name (auto-truncated to fit)
+        // Player name
         ctx.textAlign = "left";
         ctx.font = "600 19px system-ui, sans-serif";
         ctx.fillStyle = "#e8eef3";
@@ -669,7 +671,6 @@ async function gallery() {
 
   const featured = galPhotos.filter((p) => p.featured);
   const stripItems = featured.length ? featured : galPhotos.slice(0, 8);
-  // Duplicate items when >= 3 so the infinite marquee loops seamlessly
   const loopItems = stripItems.length >= 3 ? [...stripItems, ...stripItems] : stripItems;
   const duration = Math.max(18, stripItems.length * 4.5);
 
@@ -749,7 +750,7 @@ function openGalleryModal(startIdx) {
   dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };
 }
 
-const GROUND_FEE = 500, FT_FEE = 50, HT_FEE = 30;
+const FT_FEE = 50, HT_FEE = 30;
 
 function calcDailyFund(daily, selectedDate) {
   const idx = daily.findIndex((d) => d.date === selectedDate);
@@ -765,32 +766,85 @@ function calcDailyFund(daily, selectedDate) {
 }
 
 async function fund() {
-  let f; try { f = await getFund(); } catch (e) { return `<div class="card muted">Could not load fund details: ${esc(e.message)}</div>`; }
+  let f;
+  try { f = await getFund(); }
+  catch (e) { return `<div class="card muted">Could not load fund details: ${esc(e.message)}</div>`; }
   if (!f || (!f.items.length && !f.daily?.length)) return `<div class="card muted">No fund details yet.</div>`;
   fundCache = f;
-
-  const byWarnAndAmt = (a, b) =>
-    (b.warning_level ?? 0) - (a.warning_level ?? 0) || a.balance - b.balance;
-
-  const pending = f.items.filter((x) => x.balance < 0).sort(byWarnAndAmt);
-  const extra = f.items.filter((x) => x.balance > 0).sort((x, y) => y.balance - x.balance);
-  f.items.forEach((x) => x.photo && !photos[x.name] && (photos[x.name] = x.photo));
-
-  const rs = (v) => (v < 0 ? "−₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
-  const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
-  const sum = (l) => Math.abs(l.reduce((t, x) => t + x.balance, 0));
 
   const allDaily = f.daily ?? [];
   const monthDaily = allDaily.filter((d) => d.date.startsWith(month));
   const daily = monthDaily.length ? monthDaily : allDaily;
   if (!fundDate || !daily.some((d) => d.date === fundDate)) fundDate = daily[0]?.date ?? "";
   const info = calcDailyFund(daily, fundDate);
-  const selDateLabel = info?.cur?.date ? dayName(info.cur.date) : "";
+  const activeDate = info?.cur?.date ?? fundDate ?? "";
+  const selDateLabel = activeDate ? dayName(activeDate) : "";
+  const isLatestDate = !activeDate || activeDate === (daily[0]?.date ?? activeDate);
+
+  if (!fundHistCache && c) {
+    const [{ data: payments }, { data: matchRows }] = await Promise.all([
+      c.from("fund_payments").select("player_id,amount,paid_date").catch(() => ({ data: [] })),
+      c.from("match_players").select("player_id,time,is_gk,position,matches(date)").catch(() => ({ data: [] })),
+    ]);
+    fundHistCache = {
+      payments: payments ?? [],
+      matchRows: matchRows ?? [],
+    };
+  }
+
+  const feeForRow = (r) => {
+    if (!r.time || r.time === "PART") return 0;
+    if (/GK\s*\+\s*HT/i.test(r.time)) return FEES.HT ?? 30;
+    if (r.is_gk || r.position === "GK" || /\(GK\)/i.test(r.time)) return 0;
+    if (/^HT/i.test(r.time)) return FEES.HT ?? 30;
+    return FEES[r.time] ?? 0;
+  };
+
+  const itemsForDate = f.items.map((x) => {
+    const pid = x.player_id ?? x.id;
+    let bal = Number(x.balance ?? 0);
+
+    if (activeDate && !isLatestDate && fundHistCache) {
+      for (const p of fundHistCache.payments) {
+        if (p.player_id === pid && p.paid_date && p.paid_date > activeDate) {
+          bal -= Number(p.amount ?? 0);
+        }
+      }
+
+      const afterMatchFees = {};
+      for (const mr of fundHistCache.matchRows) {
+        const mDate = mr.matches?.date;
+        if (mr.player_id === pid && mDate && mDate > activeDate) {
+          afterMatchFees[mDate] = (afterMatchFees[mDate] ?? 0) + feeForRow(mr);
+        }
+      }
+      for (const mDate of Object.keys(afterMatchFees)) {
+        bal += Math.min(afterMatchFees[mDate], FEES.FT);
+      }
+    }
+
+    return {
+      ...x,
+      balance: Number(bal.toFixed(2)),
+      warning_level: isLatestDate ? (x.warning_level ?? 0) : 0,
+    };
+  });
+
+  const byWarnAndAmt = (a, b) =>
+    (b.warning_level ?? 0) - (a.warning_level ?? 0) || a.balance - b.balance;
+
+  const pending = itemsForDate.filter((x) => x.balance < 0).sort(byWarnAndAmt);
+  const extra = itemsForDate.filter((x) => x.balance > 0).sort((x, y) => y.balance - x.balance);
+  f.items.forEach((x) => x.photo && !photos[x.name] && (photos[x.name] = x.photo));
+
+  const rs = (v) => (v < 0 ? "−₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
+  const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
+  const sum = (l) => Math.abs(l.reduce((t, x) => t + x.balance, 0));
 
   const dateBarHtml = daily.length ? `
     <div class="card fund-date-row" style="margin-bottom:12px">
       <label class="muted" for="fdate">Date:</label>
-      <select id="fdate">${daily.map((d) => `<option value="${d.date}" ${d.date === (info?.cur?.date ?? "") ? "selected" : ""}>${dayName(d.date)}</option>`).join("")}</select>
+      <select id="fdate">${daily.map((d) => `<option value="${d.date}" ${d.date === activeDate ? "selected" : ""}>${dayName(d.date)}</option>`).join("")}</select>
     </div>` : "";
 
   const overallHtml = info ? `
@@ -860,26 +914,25 @@ async function fund() {
   const indHeading = selDateLabel ? `Individual Balance on ${esc(selDateLabel)}` : "Individual Balance";
 
   return `${dateBarHtml}${overallHtml}
-    <div class="card lead">
-      <div class="fund-sec-head">
-        <div>
-          <h3>${indHeading}</h3>
-          <small class="muted">⏳ Fund Pending List (${pending.length} · <span class="red">${absRs(sum(pending))}</span>)</small>
+    <section class="card lead ind-fund-wrap">
+      <h3 class="ind-fund-title">${indHeading}</h3>
+
+      <div class="ind-fund-sub">
+        <div class="fund-sec-head">
+          <h4 class="ind-sub-head red">⏳ Fund Pending List (${pending.length} · ${absRs(sum(pending))})</h4>
+          <button class="btn-wa" data-share-fund="pending">📤 Share Image</button>
         </div>
-        <button class="btn-wa" data-share-fund="pending">📤 Share Image</button>
+        ${rows(pending, "red", true)}
       </div>
-      ${rows(pending, "red", true)}
-    </div>
-    <div class="card lead">
-      <div class="fund-sec-head">
-        <div>
-          <h3>${indHeading}</h3>
-          <small class="muted">💰 Extra Paid List (${extra.length} · <span class="green">${absRs(sum(extra))}</span>)</small>
+
+      <div class="ind-fund-sub" style="margin-top:16px">
+        <div class="fund-sec-head">
+          <h4 class="ind-sub-head green">💰 Extra Paid List (${extra.length} · ${absRs(sum(extra))})</h4>
+          <button class="btn-wa" data-share-fund="extra">📤 Share Image</button>
         </div>
-        <button class="btn-wa" data-share-fund="extra">📤 Share Image</button>
+        ${rows(extra, "green")}
       </div>
-      ${rows(extra, "green")}
-    </div>`;
+    </section>`;
 }
 
 async function drawFundImage(kind) {
@@ -1250,10 +1303,9 @@ function openMatch(date, cardEl) {
     box.addEventListener("transitionend", (e) => {
       if (e.target === box && e.propertyName === "grid-template-rows") done();
     }, { once: true });
-    setTimeout(done, 350); // fallback if reduced-motion is enabled
+    setTimeout(done, 350);
   };
 
-  // If this match is already expanded, smoothly collapse it
   const existing = card.querySelector(".md-expand");
   if (existing) return collapse(existing);
 
@@ -1319,15 +1371,12 @@ function openMatch(date, cardEl) {
     </div>
   </div>`;
 
-  // Prevent clicks inside the expanded area from re-triggering the card click
   box.addEventListener("click", (e) => e.stopPropagation());
 
-  // Collapse buttons (top and bottom)
   box.querySelectorAll("[data-collapse]").forEach((btn) => {
     btn.onclick = () => collapse(box);
   });
 
-  // WhatsApp lineup image share
   const shareBtn = box.querySelector("[data-share-lu]");
   if (shareBtn) {
     shareBtn.onclick = async () => {
@@ -1344,7 +1393,6 @@ function openMatch(date, cardEl) {
 
   card.classList.add("is-open");
   card.appendChild(box);
-  // Trigger smooth expand on next frame
   requestAnimationFrame(() => box.classList.add("open"));
 }
 
@@ -1408,5 +1456,3 @@ view.addEventListener("input", (e) => {
     tr.style.display = !q || tr.dataset.name.includes(q) ? "" : "none";
   });
 });
-
-
