@@ -1346,28 +1346,36 @@ function openMatch(date, cardEl) {
 
   const box = document.createElement("div");
   box.className = "md-expand";
+  const momCenterHtml = moms.length
+    ? `<div class="md-center-mom">
+        <div class="md-mom-title">★ MAN OF THE MATCH</div>
+        <div class="md-mom-list">${moms.map((p) => `<div class="mp-sub ${blue.includes(p) ? "blue" : "red"}">${avatar(p.name)}<span class="mp-sub-name">${esc(nickOf(p))}</span><span class="mp-time">${timeTag(p)}</span></div>`).join("")}</div>
+      </div>`
+    : `<div class="md-midline"></div>`;
+
   box.innerHTML = `<div class="md-expand-inner">
     <div class="md-bar">
       <button class="btn-wa" data-share-lu>📤 Share Lineup (WhatsApp)</button>
       <button class="md-collapse-btn" data-collapse>▲ Collapse</button>
     </div>
     <div class="md-body">
-      <div class="md-pitch">
+      <div class="md-pitch md-pitch-vertical">
         <div class="md-half red-half">
           <div class="mp-row">${node(A.red.slots.GK, "red", "GK")}</div>
           <div class="mp-row">${node(A.red.slots.RWB, "red", "RWB")}${node(A.red.slots.CB, "red", "CB")}${node(A.red.slots.LWB, "red", "LWB")}</div>
           <div class="mp-row">${node(A.red.slots.RF, "red", "RF")}${node(A.red.slots.LF, "red", "LF")}</div>
         </div>
-        <div class="md-midline"></div>
+
+        ${momCenterHtml}
+
         <div class="md-half blue-half">
           <div class="mp-row">${node(A.blue.slots.LF, "blue", "LF")}${node(A.blue.slots.RF, "blue", "RF")}</div>
           <div class="mp-row">${node(A.blue.slots.LWB, "blue", "LWB")}${node(A.blue.slots.CB, "blue", "CB")}${node(A.blue.slots.RWB, "blue", "RWB")}</div>
           <div class="mp-row">${node(A.blue.slots.GK, "blue", "GK")}</div>
         </div>
       </div>
+
       <div class="md-side">
-        ${moms.length ? `<div class="md-sec"><h4 class="md-mom-title">★ MAN OF THE MATCH</h4>
-          <div class="md-mom-list">${moms.map((p) => `<div class="mp-sub ${blue.includes(p) ? "blue" : "red"}">${avatar(p.name)}<span class="mp-sub-name">${esc(nickOf(p))}</span><span class="mp-time">${timeTag(p)}</span></div>`).join("")}</div></div>` : ""}
         <div class="md-subs-grid">
           <div class="md-sec"><h4 class="red">RED SUBSTITUTES</h4>${subList(A.red.subs, "red")}</div>
           <div class="md-sec"><h4 class="blue">BLUE SUBSTITUTES</h4>${subList(A.blue.subs, "blue")}</div>
