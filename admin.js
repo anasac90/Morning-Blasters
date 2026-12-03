@@ -1,6 +1,7 @@
-import { live, sb, getFund } from "./api.js?v=7";
-import { drawLineup, shareCanvas } from "./share.js?v=7";
-import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=7";
+import { live, sb, getFund } from "./api.js?8";
+import { drawLineup, shareCanvas } from "./share.js?v=8";
+import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=8";
+import { fetchRecordedMatchDates, getChargedDatesByPlayer, computeUnpaid } from "./fund-unpaid.js?v=7";
 
 const app = document.getElementById("app");
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -436,14 +437,7 @@ async function preview() {
 }
 
 // Count recorded match dates (each recorded date = 1 day)
-async function getRecordedMatchDates() {
-  const { data: mRows, error } = await c
-    .from("matches")
-    .select("date")
-    .order("date", { ascending: false });
-  if (error) throw error;
-  return [...new Set((mRows ?? []).map((m) => m.date).filter(Boolean))];
-}
+const getRecordedMatchDates = () => fetchRecordedMatchDates(c);
 
 const warnSort = (a, b) =>
   (b.warning_level ?? 0) - (a.warning_level ?? 0) || a.balance - b.balance;
@@ -661,17 +655,22 @@ async function drawAdminFundImage(kind, { cur, prevBalance, ft, ht, free, collec
   return cv;
 }
 
+async function fundPane() {
+  try { await fundPaneInner(); }
+  catch (e) { $("#pane").innerHTML = `<div class="card">Fund tab failed: ${esc(e.message)}</div>`; }
+}
+
 let admFundDate = "";
 
 /* ---------- Fund ---------- */
-async function fundPane() {
+async function fundPaneInner() {
   $("#pane").innerHTML = `<div class="card muted">Loading fund details…</div>`;
 
   const [
     { data: fundRows, error },
     { data: recentPayments, error: payErr },
     { data: allPayRows },
-    { data: playerMatches },
+    chargedByPlayer,
     fData,
     recordedDates,
   ] = await Promise.all([
@@ -685,9 +684,9 @@ async function fundPane() {
       .select("player_id,paid_date,new_balance,created_at")
       .order("paid_date", { ascending: false })
       .order("created_at", { ascending: false }),
-    c.from("match_players").select("player_id,matches(date)"),
+    getChargedDatesByPlayer(c, matchFee),
     getFund().catch(() => null),
-    getRecordedMatchDates().catch(() => []),
+    getRecordedMatchDates(),
   ]);
 
   if (error) return ($("#pane").innerHTML = `<div class="card">${esc(error.message)}</div>`);
@@ -721,14 +720,14 @@ async function fundPane() {
   }
 
   // All unique match dates each player played
-  const playedDatesByPlayer = {};
-  for (const mr of playerMatches ?? []) {
-    const pid = mr.player_id;
-    const rawMatch = Array.isArray(mr.matches) ? mr.matches[0] : mr.matches;
-    const mDay = toIsoDay(rawMatch?.date);
-    if (!pid || !mDay) continue;
-    (playedDatesByPlayer[pid] ??= new Set()).add(mDay);
-  }
+  // const playedDatesByPlayer = {};
+  // for (const mr of playerMatches ?? []) {
+  //   const pid = mr.player_id;
+  //   const rawMatch = Array.isArray(mr.matches) ? mr.matches[0] : mr.matches;
+  //   const mDay = toIsoDay(rawMatch?.date);
+  //   if (!pid || !mDay) continue;
+  //   (playedDatesByPlayer[pid] ??= new Set()).add(mDay);
+  // }
 
   const rs = (v) => (v < 0 ? "−₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
   const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
@@ -800,62 +799,31 @@ async function fundPane() {
   }
 
   // 2. Pending players with unpaid match-days count + Warning selector
-  const getCurrentStretchStart = (list) => {
-    if (!list.length) return "";
-    let start = list[0];
-    for (let i = 1; i < list.length; i++) {
-      const prevMs = Date.parse(list[i - 1] + "T00:00:00Z");
-      const curMs = Date.parse(list[i] + "T00:00:00Z");
-      if ((curMs - prevMs) / 86400000 > 30) start = list[i];
-    }
-    return start;
-  };
+  // const getCurrentStretchStart = (list) => {
+  //   if (!list.length) return "";
+  //   let start = list[0];
+  //   for (let i = 1; i < list.length; i++) {
+  //     const prevMs = Date.parse(list[i - 1] + "T00:00:00Z");
+  //     const curMs = Date.parse(list[i] + "T00:00:00Z");
+  //     if ((curMs - prevMs) / 86400000 > 30) start = list[i];
+  //   }
+  //   return start;
+  // };
 
   const pendingList = players
     .filter((p) => (bal[p.id] ?? 0) < 0)
     .map((p) => {
-      const lastPay = latestPayByPlayer[p.id];
-      const fallbackLastPaid = toIsoDay(rowMap[p.id]?.last_paid_date);
-      const playedList = [...(playedDatesByPlayer[p.id] ?? [])].sort();
-
-      // Start of current active play stretch (ignores isolated old dates >30 days apart)
-      const getCurrentStretchStart = (list) => {
-        if (!list.length) return "";
-        let start = list[0];
-        for (let i = 1; i < list.length; i++) {
-          const prevMs = Date.parse(list[i - 1] + "T00:00:00Z");
-          const curMs = Date.parse(list[i] + "T00:00:00Z");
-          if ((curMs - prevMs) / 86400000 > 30) start = list[i];
-        }
-        return start;
-      };
-
-      let unpaidDays = 0;
-      const effectivePayDay = lastPay?._day || fallbackLastPaid;
-
-      if (effectivePayDay) {
-        const afterPayNewBal = lastPay ? Number(lastPay.new_balance ?? bal[p.id] ?? 0) : Number(bal[p.id] ?? 0);
-        if (afterPayNewBal < 0) {
-          unpaidDays = normRecordedDates.filter((d) => d > effectivePayDay).length;
-        } else {
-          const anchorPlayed = playedList.find((d) => d > effectivePayDay);
-          unpaidDays = anchorPlayed
-            ? normRecordedDates.filter((d) => d >= anchorPlayed).length
-            : normRecordedDates.filter((d) => d > effectivePayDay).length;
-        }
-      } else if (playedList.length) {
-        const anchorPlayed = getCurrentStretchStart(playedList);
-        const countFromAnchor = normRecordedDates.filter((d) => d >= anchorPlayed).length;
-        unpaidDays = anchorPlayed ? Math.max(1, countFromAnchor) : 0;
-      }
-
-      const overdue = unpaidDays >= 7;
+      const lp = latestPayByPlayer[p.id];
+      const u = computeUnpaid({
+        lastPay: lp ? { day: lp._day, new_balance: lp.new_balance } : null,
+        lastPaidDate: toIsoDay(rowMap[p.id]?.last_paid_date),
+        chargedDates: chargedByPlayer[p.id] ?? [],
+        recordedDates: normRecordedDates,
+      });
+      const overdue = u.unpaidDays >= 7;
       return {
-        ...p,
-        balance: bal[p.id],
-        warning_level: overdue ? (warnMap[p.id] ?? 0) : 0,
-        unpaidDays,
-        overdue,
+        ...p, balance: bal[p.id], warning_level: overdue ? (warnMap[p.id] ?? 0) : 0,
+        unpaidDays: u.unpaidDays, unpaidWhy: u.reason, overdue
       };
     })
     .sort(warnSort);
@@ -881,7 +849,7 @@ async function fundPane() {
         ${p.photo_url ? `<img class="av" src="${esc(p.photo_url)}">` : `<span class="av">${esc(p.name[0])}</span>`}
         <div style="flex:1;min-width:0">
           <div style="font-weight:600">${esc(p.name)}</div>
-          <div style="font-size:.76rem" class="${p.overdue ? "red" : "muted"}">
+          <div style="font-size:.76rem" class="..." title="${esc(p.unpaidWhy)}">
             ${p.unpaidDays} match day${p.unpaidDays === 1 ? "" : "s"} unpaid${p.overdue ? " · 7+ days overdue" : ""}
           </div>
         </div>
