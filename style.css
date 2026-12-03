@@ -964,37 +964,11 @@ dialog .grid b {
   color: #eab308;
 }
 
-/* Stack Red (top) -> MOM (center) -> Blue (bottom) */
-.md-pitch-vertical {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.md-center-mom {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border-top: 1px dashed rgba(255, 255, 255, 0.16);
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.16);
-}
-
 .md-mom-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  width: 100%;
-  max-width: 520px;
-}
-
-.md-mom-list .mp-sub {
-  width: 100%;
-  box-sizing: border-box;
-  justify-content: space-between;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
 }
 
 .md-subs-grid {
