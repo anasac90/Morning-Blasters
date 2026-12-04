@@ -192,7 +192,7 @@ function cropPhoto(file) {
       const cv = dlg.querySelector("#crop-cv");
       const ctx = cv.getContext("2d");
       const zoomEl = dlg.querySelector("#crop-zoom");
-      const S = 300, R = 130;
+      const S = 300, R = 130; // preview size & reference circle radius
       const baseScale = Math.max((R * 2) / img.width, (R * 2) / img.height);
 
       let zoom = 1, ox = 0, oy = 0, dragging = false, sx = 0, sy = 0;
@@ -212,6 +212,7 @@ function cropPhoto(file) {
         ctx.clearRect(0, 0, S, S);
         ctx.drawImage(img, (S - w) / 2 + ox, (S - h) / 2 + oy, w, h);
 
+        // Dark mask outside reference circle
         ctx.save();
         ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
         ctx.beginPath();
@@ -219,6 +220,7 @@ function cropPhoto(file) {
         ctx.arc(S / 2, S / 2, R, 0, Math.PI * 2, true);
         ctx.fill();
 
+        // Reference circle border
         ctx.beginPath();
         ctx.arc(S / 2, S / 2, R, 0, Math.PI * 2);
         ctx.strokeStyle = "#ffffff";
@@ -249,6 +251,7 @@ function cropPhoto(file) {
       dlg.oncancel = (e) => { e.preventDefault(); close(null); };
 
       dlg.querySelector("#crop-ok").onclick = () => {
+        // Export crisp 400x400 square centered on the reference circle
         const OUT = 400;
         const out = document.createElement("canvas");
         out.width = OUT; out.height = OUT;
@@ -410,6 +413,7 @@ async function save() {
   })));
   if (ins.error) return say(ins.error.message.includes("time_check") ? "Run supabase/migration-3.sql in Supabase first (needed for 'Short' play)." : ins.error.message.includes("duplicate key") ? "Run supabase/migration-4.sql in Supabase first (needed to put one player in both teams)." : ins.error.message);
 
+  // Only update default player positions when saving the latest match date
   if (isLatest) {
     const posUpdates = rows.filter((s) => s.pos && s.pos !== pById(s.id)?.position);
     await Promise.all(posUpdates.map((s) => c.from("players").update({ position: s.pos }).eq("id", s.id)));
@@ -432,6 +436,7 @@ async function preview() {
   $("#cv").replaceChildren(cv, note);
 }
 
+// Count recorded match dates (each recorded date = 1 day)
 const getRecordedMatchDates = () => fetchRecordedMatchDates(c);
 
 const warnSort = (a, b) =>
@@ -702,6 +707,7 @@ async function fundPaneInner() {
 
   const normRecordedDates = [...new Set((recordedDates ?? []).map(toIsoDay).filter(Boolean))].sort();
 
+  // Latest payment record per player (newest paid_date, then newest created_at)
   const latestPayByPlayer = {};
   for (const p of allPayRows ?? []) {
     const pid = p.player_id;
@@ -713,10 +719,21 @@ async function fundPaneInner() {
     }
   }
 
+  // All unique match dates each player played
+  // const playedDatesByPlayer = {};
+  // for (const mr of playerMatches ?? []) {
+  //   const pid = mr.player_id;
+  //   const rawMatch = Array.isArray(mr.matches) ? mr.matches[0] : mr.matches;
+  //   const mDay = toIsoDay(rawMatch?.date);
+  //   if (!pid || !mDay) continue;
+  //   (playedDatesByPlayer[pid] ??= new Set()).add(mDay);
+  // }
+
   const rs = (v) => (v < 0 ? "−₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
   const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
   const dayFmt = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
+  // 1. Committee Fund Details (mirrors User view with date selector)
   const daily = fData?.daily ?? [];
   if (!admFundDate || !daily.some((d) => d.date === admFundDate)) {
     admFundDate = daily[0]?.date ?? "";
@@ -781,6 +798,18 @@ async function fundPaneInner() {
       </section>`;
   }
 
+  // 2. Pending players with unpaid match-days count + Warning selector
+  // const getCurrentStretchStart = (list) => {
+  //   if (!list.length) return "";
+  //   let start = list[0];
+  //   for (let i = 1; i < list.length; i++) {
+  //     const prevMs = Date.parse(list[i - 1] + "T00:00:00Z");
+  //     const curMs = Date.parse(list[i] + "T00:00:00Z");
+  //     if ((curMs - prevMs) / 86400000 > 30) start = list[i];
+  //   }
+  //   return start;
+  // };
+
   const pendingList = players
     .filter((p) => (bal[p.id] ?? 0) < 0)
     .map((p) => {
@@ -820,7 +849,7 @@ async function fundPaneInner() {
         ${p.photo_url ? `<img class="av" src="${esc(p.photo_url)}">` : `<span class="av">${esc(p.name[0])}</span>`}
         <div style="flex:1;min-width:0">
           <div style="font-weight:600">${esc(p.name)}</div>
-          <div style="font-size:.76rem" class="${p.overdue ? "red" : "muted"}" title="${esc(p.unpaidWhy)}">
+          <div style="font-size:.76rem" class="..." title="${esc(p.unpaidWhy)}">
             ${p.unpaidDays} match day${p.unpaidDays === 1 ? "" : "s"} unpaid${p.overdue ? " · 7+ days overdue" : ""}
           </div>
         </div>
@@ -979,6 +1008,7 @@ async function fundPaneInner() {
   drawEditTable();
 }
 
+
 /* ---------- Import old Excel data (data/*.json) ---------- */
 function importPane() {
   $("#pane").innerHTML = `<div class="card"><p>Imports every month listed in <code>data/months.json</code> (the converted Excel files) into the database. Safe to run again – matches are updated, not duplicated.</p>
@@ -995,6 +1025,7 @@ async function runImport() {
     const mo = await (await fetch(`data/${m}.json`)).json();
     const allDates = mo.days.map((d) => d.date).filter(Boolean);
 
+    // Check which match dates already exist in Supabase so saved/tie lineups are not overwritten
     const { data: existingMatches, error: exErr } = await c
       .from("matches")
       .select("id,date")
@@ -1054,7 +1085,9 @@ async function runImport() {
   $("#imp").disabled = false;
 }
 
-/* ---------- Gallery & Albums ---------- */
+// Gallery upload section
+
+// Resize & compress image in browser (~1280px max, ~200 KB JPEG) before uploading
 function compressImage(file, maxW = 1280, quality = 0.8) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -1082,78 +1115,23 @@ function compressImage(file, maxW = 1280, quality = 0.8) {
   });
 }
 
-async function fetchAlbumsAdmin() {
-  const { data: albRows, error } = await c
-    .from("gallery_albums")
-    .select("id,name,description,accent,created_at")
-    .order("created_at", { ascending: true });
-  if (error) return { albums: [], errorMessage: error.message };
-  return { albums: albRows ?? [], errorMessage: "" };
-}
-
 async function galleryPane() {
   $("#pane").innerHTML = `<div class="card muted">Loading gallery…</div>`;
-
-  const [{ data: items, error }, albState] = await Promise.all([
-    c.from("gallery_photos").select("*").order("created_at", { ascending: false }),
-    fetchAlbumsAdmin(),
-  ]);
+  const { data: items, error } = await c
+    .from("gallery_photos")
+    .select("*")
+    .order("created_at", { ascending: false });
 
   if (error) {
     $("#pane").innerHTML = `<div class="card muted">${esc(error.message)}</div>`;
     return;
   }
 
-  const photosList = items ?? [];
-  const albumsList = albState.albums;
-  const dailyWinners = albumsList.find((a) => a.name === "Daily Winners") || albumsList[0] || null;
-  const defaultAlbumId = dailyWinners?.id || "";
-
-  const albumOpts = (selectedId = defaultAlbumId) =>
-    albumsList
-      .map((a) => `<option value="${esc(a.id)}" ${a.id === selectedId ? "selected" : ""}>${esc(a.name)}</option>`)
-      .join("");
-
-  const albumsSectionHtml = albState.errorMessage
-    ? `<div class="card">
-        <h3 style="margin-top:0">🗂️ Albums</h3>
-        <p class="red" style="margin:0">Could not load albums: ${esc(albState.errorMessage)}</p>
-        <p class="muted" style="margin:6px 0 0;font-size:.84rem">If the table isn't created yet, run the <code>gallery_albums</code> migration. If it exists, check Row Level Security (RLS) policies on <code>gallery_albums</code>.</p>
-      </div>`
-    : `<div class="card">
-        <h3 style="margin-top:0">🗂️ Albums</h3>
-        <form id="alb-form" class="adm-album-form">
-          <input type="hidden" id="alb-edit-id" value="">
-          <input type="text" id="alb-name" placeholder="Album name (e.g. Match Highlights)" required>
-          <input type="text" id="alb-desc" placeholder="Description (optional)">
-          <input type="color" id="alb-accent" value="#1f8a3b" title="Album accent color">
-          <button class="btn" type="submit" id="alb-save">+ Add Album</button>
-          <button class="btn alt" type="button" id="alb-cancel" style="display:none">Cancel</button>
-        </form>
-        <div class="adm-album-list">
-          ${albumsList.map((a) => {
-      const isDefault = a.name === "Daily Winners";
-      return `<div class="adm-album-item" style="--album-accent:${esc(a.accent || "#1f8a3b")}">
-              <div>
-                <strong>${esc(a.name)}</strong>
-                ${a.description ? `<div class="muted" style="font-size:.82rem">${esc(a.description)}</div>` : ""}
-              </div>
-              <div style="display:flex;gap:6px">
-                <button class="btn alt" type="button" data-alb-edit="${esc(a.id)}">Edit</button>
-                ${isDefault ? "" : `<button class="btn alt" type="button" style="color:var(--red)" data-alb-del="${esc(a.id)}">Delete</button>`}
-              </div>
-            </div>`;
-    }).join("")}
-        </div>
-      </div>`;
-
   $("#pane").innerHTML = `
-    ${albumsSectionHtml}
     <div class="card">
       <h3 style="margin-top:0">📸 Upload Match / Team Photos</h3>
       <div class="rowf" style="flex-wrap:wrap;gap:10px">
         <input type="file" id="gal-file" accept="image/*" multiple>
-        ${albumsList.length ? `<select id="gal-album">${albumOpts(defaultAlbumId)}</select>` : ""}
         <input type="text" id="gal-cap" placeholder="Caption (e.g. MBPL Season 2 Final)" style="flex:1;min-width:200px">
         <label style="display:flex;align-items:center;gap:6px">
           <input type="checkbox" id="gal-feat" checked> Show in top carousel
@@ -1163,12 +1141,11 @@ async function galleryPane() {
       <div id="gal-status" class="muted" style="margin-top:8px;font-size:.85rem"></div>
     </div>
     <div class="card">
-      <h3 style="margin-top:0">Uploaded Photos (${photosList.length})</h3>
-      ${photosList.length ? `<div class="adm-gal-grid">${photosList.map((it) => `
+      <h3 style="margin-top:0">Uploaded Photos (${items.length})</h3>
+      ${items.length ? `<div class="adm-gal-grid">${items.map((it) => `
         <div class="adm-gal-card" data-gid="${it.id}" data-gpath="${esc(it.storage_path)}">
           <img src="${esc(it.photo_url)}" alt="" loading="lazy">
           <input type="text" value="${esc(it.caption || "")}" placeholder="Caption…" data-gcap="${it.id}">
-          ${albumsList.length ? `<select data-galbum="${it.id}">${albumOpts(it.album_id || defaultAlbumId)}</select>` : ""}
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem">
             <label><input type="checkbox" data-gfeat="${it.id}" ${it.featured ? "checked" : ""}> Carousel</label>
             <a class="link" data-gdel="${it.id}">Delete</a>
@@ -1176,71 +1153,11 @@ async function galleryPane() {
         </div>`).join("")}</div>` : `<p class="muted">No photos uploaded yet.</p>`}
     </div>`;
 
-  const albForm = $("#alb-form");
-  if (albForm) {
-    const editIdEl = $("#alb-edit-id");
-    const nameEl = $("#alb-name");
-    const descEl = $("#alb-desc");
-    const accentEl = $("#alb-accent");
-    const saveBtn = $("#alb-save");
-    const cancelBtn = $("#alb-cancel");
-
-    document.querySelectorAll("[data-alb-edit]").forEach((btn) => {
-      btn.onclick = () => {
-        const alb = albumsList.find((x) => x.id === btn.dataset.albEdit);
-        if (!alb) return;
-        editIdEl.value = alb.id;
-        nameEl.value = alb.name;
-        descEl.value = alb.description || "";
-        accentEl.value = alb.accent || "#1f8a3b";
-        saveBtn.textContent = "Save Album";
-        cancelBtn.style.display = "";
-      };
-    });
-
-    cancelBtn.onclick = () => {
-      editIdEl.value = "";
-      albForm.reset();
-      saveBtn.textContent = "+ Add Album";
-      cancelBtn.style.display = "none";
-    };
-
-    albForm.onsubmit = async (e) => {
-      e.preventDefault();
-      const payload = {
-        name: nameEl.value.trim(),
-        description: descEl.value.trim(),
-        accent: accentEl.value,
-      };
-      if (!payload.name) return;
-      const res = editIdEl.value
-        ? await c.from("gallery_albums").update(payload).eq("id", editIdEl.value)
-        : await c.from("gallery_albums").insert(payload);
-      if (res.error) return alert(res.error.message);
-      galleryPane();
-    };
-
-    document.querySelectorAll("[data-alb-del]").forEach((btn) => {
-      btn.onclick = async () => {
-        const id = btn.dataset.albDel;
-        if (!confirm("Delete this album? Photos inside will be moved to Daily Winners.")) return;
-        if (defaultAlbumId) {
-          const { error: mErr } = await c.from("gallery_photos").update({ album_id: defaultAlbumId }).eq("album_id", id);
-          if (mErr) return alert(mErr.message);
-        }
-        const { error: dErr } = await c.from("gallery_albums").delete().eq("id", id);
-        if (dErr) return alert(dErr.message);
-        galleryPane();
-      };
-    });
-  }
-
   $("#gal-up").onclick = async () => {
     const files = [...($("#gal-file").files ?? [])];
     if (!files.length) return alert("Pick at least one photo first.");
     const caption = $("#gal-cap").value.trim();
     const featured = $("#gal-feat").checked;
-    const albumId = $("#gal-album")?.value || defaultAlbumId || null;
     const btn = $("#gal-up"), status = $("#gal-status");
     btn.disabled = true;
 
@@ -1256,14 +1173,12 @@ async function galleryPane() {
         if (upErr) throw upErr;
 
         const { data: pub } = c.storage.from("gallery").getPublicUrl(path);
-        const rowPayload = {
+        const { error: dbErr } = await c.from("gallery_photos").insert({
           photo_url: pub.publicUrl,
           storage_path: path,
           caption,
           featured,
-          ...(albumId ? { album_id: albumId } : {}),
-        };
-        const { error: dbErr } = await c.from("gallery_photos").insert(rowPayload);
+        });
         if (dbErr) throw dbErr;
       }
       galleryPane();
@@ -1276,22 +1191,13 @@ async function galleryPane() {
 
   document.querySelectorAll("[data-gcap]").forEach((inp) => {
     inp.onchange = async () => {
-      const { error: uErr } = await c.from("gallery_photos").update({ caption: inp.value.trim() }).eq("id", inp.dataset.gcap);
-      if (uErr) alert(uErr.message);
-    };
-  });
-
-  document.querySelectorAll("[data-galbum]").forEach((selEl) => {
-    selEl.onchange = async () => {
-      const { error: uErr } = await c.from("gallery_photos").update({ album_id: selEl.value || null }).eq("id", selEl.dataset.galbum);
-      if (uErr) alert(uErr.message);
+      await c.from("gallery_photos").update({ caption: inp.value.trim() }).eq("id", inp.dataset.gcap);
     };
   });
 
   document.querySelectorAll("[data-gfeat]").forEach((cb) => {
     cb.onchange = async () => {
-      const { error: uErr } = await c.from("gallery_photos").update({ featured: cb.checked }).eq("id", cb.dataset.gfeat);
-      if (uErr) alert(uErr.message);
+      await c.from("gallery_photos").update({ featured: cb.checked }).eq("id", cb.dataset.gfeat);
     };
   });
 
@@ -1300,9 +1206,8 @@ async function galleryPane() {
       if (!confirm("Delete this photo?")) return;
       const card = a.closest("[data-gid]");
       const id = card.dataset.gid, path = card.dataset.gpath;
-      if (path) await c.storage.from("gallery").remove([path]);
-      const { error: dErr } = await c.from("gallery_photos").delete().eq("id", id);
-      if (dErr) return alert(dErr.message);
+      await c.storage.from("gallery").remove([path]);
+      await c.from("gallery_photos").delete().eq("id", id);
       galleryPane();
     };
   });
