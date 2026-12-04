@@ -1,5 +1,5 @@
 /* =========================================================
-1. THEME & RESET
+   1. THEME & RESET
    ========================================================= */
 :root {
   --bg: #f4f7f4;
@@ -37,7 +37,7 @@ body {
 }
 
 /* =========================================================
-2. LAYOUT & NAVIGATION
+   2. LAYOUT & NAVIGATION
    ========================================================= */
 .site-header {
   background:
@@ -193,7 +193,7 @@ footer a {
 }
 
 /* =========================================================
-3. SHARED COMPONENTS & UTILITIES
+   3. SHARED COMPONENTS & UTILITIES
    ========================================================= */
 .card {
   background: var(--card);
@@ -377,23 +377,52 @@ dialog .grid b {
 }
 
 /* =========================================================
-4. RATINGS TAB & PODIUM
+   4. RATINGS TAB & PODIUM
    ========================================================= */
 .podium {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 12px;
+  align-items: stretch;
 }
 
 .podium .card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
   margin: 0;
+  min-width: 0;
 }
 
-.podium b {
+.podium-medal {
+  line-height: 1.2;
+  margin-bottom: 4px;
+}
+
+.podium-av {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.podium-name {
   display: block;
-  font-size: 1.6rem;
+  width: 100%;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
+}
+
+.podium .rating {
+  display: block;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  margin-top: auto;
+  padding-top: 4px;
 }
 
 .p1 {
@@ -471,7 +500,7 @@ dialog .grid b {
 }
 
 /* =========================================================
-5. LEADERS TAB
+   5. LEADERS TAB
    ========================================================= */
 .leaders-grid {
   display: grid;
@@ -583,7 +612,7 @@ dialog .grid b {
 }
 
 /* =========================================================
-6. MATCHES TAB (H2H, CARDS & EXPANDABLE LINEUP)
+   6. MATCHES TAB (H2H, CARDS & EXPANDABLE LINEUP)
    ========================================================= */
 .score {
   font-size: 1.4rem;
@@ -842,6 +871,12 @@ dialog .grid b {
   position: relative;
 }
 
+.md-pitch-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .md-midline {
   height: 2px;
   background: #ffffff88;
@@ -964,6 +999,18 @@ dialog .grid b {
   color: #eab308;
 }
 
+.md-center-mom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border-top: 1px dashed rgba(255, 255, 255, 0.16);
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.16);
+}
+
 .md-mom-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -1044,7 +1091,7 @@ dialog .grid b {
 }
 
 /* =========================================================
-7. FUND TAB & WARNINGS
+   7. FUND TAB & WARNINGS
    ========================================================= */
 .lead h3 {
   margin: 0 0 8px;
@@ -1197,6 +1244,25 @@ dialog .grid b {
   gap: 6px;
 }
 
+.ind-fund-title {
+  margin: 0 0 12px;
+  font-size: 1.2rem;
+}
+
+.ind-sub-head {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.ind-sub-head.red {
+  color: var(--red, #ef4444);
+}
+
+.ind-sub-head.green {
+  color: var(--green, #22c55e);
+}
+
 /* Warning row backgrounds (Yellow -> Orange -> Red) */
 .lead .row.warn-lv-1,
 .lead .row.warn-lv-2,
@@ -1242,7 +1308,7 @@ dialog .grid b {
 }
 
 /* =========================================================
-8. GALLERY, CAROUSEL, LIGHTBOX & ADMIN PHOTOS
+   8. GALLERY, CAROUSEL, LIGHTBOX & ADMIN PHOTOS
    ========================================================= */
 .photos {
   display: grid;
@@ -1515,7 +1581,7 @@ dialog .grid b {
 }
 
 /* =========================================================
-9. RESPONSIVE BREAKPOINTS
+   9. RESPONSIVE BREAKPOINTS
    ========================================================= */
 @media (max-width: 600px) {
   input,
@@ -1560,23 +1626,4 @@ dialog .grid b {
   .md-foot {
     display: none;
   }
-}
-
-.ind-fund-title {
-  margin: 0 0 12px;
-  font-size: 1.2rem;
-}
-
-.ind-sub-head {
-  margin: 0;
-  font-size: 1.02rem;
-  font-weight: 700;
-}
-
-.ind-sub-head.red {
-  color: var(--red, #ef4444);
-}
-
-.ind-sub-head.green {
-  color: var(--green, #22c55e);
 }

@@ -68,7 +68,17 @@ function ratings() {
   const rows = rated.map((p, i) => `<tr><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${plink(p.name)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td>
     <td>${p.performance.toFixed(2)}</td><td>${p.attendance.toFixed(2)}</td><td>${p.momScore.toFixed(2)}</td><td>−${p.failure.toFixed(2)}</td><td class="rating">${p.rating.toFixed(2)}</td></tr>`).join("");
 
-  const podium = rated.slice(0, 3).map((p, i) => `<div class="card p${i + 1}">${MEDALS[i]}<br>${avatar(p.name)}<br>${plink(p.name)}<b class="rating">${p.rating.toFixed(2)}</b></div>`).join("");
+  const podiumLabel = (p) => p.nick || p.nickname || p.name;
+
+  const podium = rated.slice(0, 3).map((p, i) => {
+    const label = podiumLabel(p);
+    return `<div class="card p${i + 1}">
+      <div class="podium-medal">${MEDALS[i]}</div>
+      <div class="podium-av">${avatar(p.name)}</div>
+      <a class="pl podium-name" data-player="${esc(p.name)}">${esc(label)}</a>
+      <b class="rating podium-score">${p.rating.toFixed(2)}</b>
+    </div>`;
+  }).join("");
 
   const unratedHtml = unrated.length
     ? `<details class="card"><summary>Other players (${unrated.length}) – Low Attendance</summary>
