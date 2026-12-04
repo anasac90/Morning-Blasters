@@ -408,7 +408,7 @@ async function save() {
     time: s.time,
     position: s.pos || null,
     is_sub: s.sub,
-    is_gk: (s.pos === "GK" || /\(GK\)/i.test(s.time)) && !/GK\s*\+\s*HT/i.test(s.time),
+    is_gk: s.pos === "GK" && !/GK\s*\+\s*HT/i.test(s.time),
     mom: s.mom,
   })));
   if (ins.error) return say(ins.error.message.includes("time_check") ? "Run supabase/migration-3.sql in Supabase first (needed for 'Short' play)." : ins.error.message.includes("duplicate key") ? "Run supabase/migration-4.sql in Supabase first (needed to put one player in both teams)." : ins.error.message);
@@ -1015,74 +1015,30 @@ function importPane() {
     <button class="btn" id="imp">Import history</button><div id="log" class="muted"></div></div>`;
   $("#imp").onclick = runImport;
 }
-
 async function runImport() {
   const log = (t) => ($("#log").textContent += t + "\n");
   $("#imp").disabled = true;
   const months = await (await fetch("data/months.json")).json();
-
   for (const m of months) {
     const mo = await (await fetch(`data/${m}.json`)).json();
-    const allDates = mo.days.map((d) => d.date).filter(Boolean);
-
-    // Check which match dates already exist in Supabase so saved/tie lineups are not overwritten
-    const { data: existingMatches, error: exErr } = await c
-      .from("matches")
-      .select("id,date")
-      .in("date", allDates);
-    if (exErr) {
-      log(m + ": " + exErr.message);
-      continue;
-    }
-
-    const existingMap = Object.fromEntries((existingMatches ?? []).map((x) => [x.date, x.id]));
-    const newDays = mo.days.filter((d) => !existingMap[d.date]);
-
-    if (!newDays.length) {
-      log(`${m}: already imported (${mo.days.length} days skipped to preserve saved lineups)`);
-      continue;
-    }
-
-    const names = [...new Set(newDays.flatMap((d) => d.players.map((p) => p.name)))];
+    const names = [...new Set(mo.days.flatMap((d) => d.players.map((p) => p.name)))];
     let r = await c.from("players").upsert(names.map((name) => ({ name })), { onConflict: "name", ignoreDuplicates: true });
     if (r.error) { log(m + ": " + r.error.message); continue; }
-
     const { data: pl } = await c.from("players").select("id,name").in("name", names);
-    const id = Object.fromEntries((pl ?? []).map((p) => [p.name, p.id]));
-
-    r = await c.from("matches")
-      .upsert(newDays.map((d) => ({ date: d.date, blue_score: d.blue, red_score: d.red })), { onConflict: "date" })
-      .select("id,date");
+    const id = Object.fromEntries(pl.map((p) => [p.name, p.id]));
+    r = await c.from("matches").upsert(mo.days.map((d) => ({ date: d.date, blue_score: d.blue, red_score: d.red })), { onConflict: "date" }).select("id,date");
     if (r.error) { log(m + ": " + r.error.message); continue; }
-
-    const mid = Object.fromEntries((r.data ?? []).map((x) => [x.date, x.id]));
-    await c.from("match_players").delete().in("match_id", (r.data ?? []).map((x) => x.id));
-
-    const rows = newDays.flatMap((d) => d.players.map((p, i) => {
+    const mid = Object.fromEntries(r.data.map((x) => [x.date, x.id]));
+    await c.from("match_players").delete().in("match_id", r.data.map((x) => x.id));
+    const rows = mo.days.flatMap((d) => d.players.map((p, i) => {
       const blueWon = d.blue > d.red, draw = d.blue === d.red;
       const blue = draw ? i % 2 === 0 : (p.result === "WON") === blueWon;
-      const isGk = /GK/i.test(p.time);
-      return {
-        match_id: mid[d.date],
-        player_id: id[p.name],
-        team: blue ? "blue" : "red",
-        time: p.time.startsWith("HT") || p.time === "HT" ? "HT" : "FT",
-        is_gk: isGk && !/GK\s*\+\s*HT/i.test(p.time),
-        mom: p.mom,
-      };
+      return { match_id: mid[d.date], player_id: id[p.name], team: blue ? "blue" : "red", time: p.time.startsWith("HT") || p.time === "HT" ? "HT" : "FT", is_gk: /GK/.test(p.time), mom: p.mom };
     }));
-
     r = await c.from("match_players").insert(rows);
-    const skippedCount = mo.days.length - newDays.length;
-    log(
-      r.error
-        ? `${m}: ${r.error.message}`
-        : `${m}: ${newDays.length} new days, ${rows.length} entries ✔` + (skippedCount ? ` (${skippedCount} existing skipped)` : "")
-    );
+    log(r.error ? `${m}: ${r.error.message}` : `${m}: ${mo.days.length} days, ${rows.length} entries ✔`);
   }
-
-  log("Done.");
-  $("#imp").disabled = false;
+  log("Done."); $("#imp").disabled = false;
 }
 
 // Gallery upload section
