@@ -137,11 +137,9 @@ async function drawRatingsTable() {
     ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
   };
 
-  // Background
   ctx.fillStyle = "#0f1720";
   ctx.fillRect(0, 0, W, H);
 
-  // Top Banner
   const ban = ctx.createLinearGradient(0, 0, W, 0);
   ban.addColorStop(0, "#125826");
   ban.addColorStop(0.5, "#1f8a3b");
@@ -159,20 +157,17 @@ async function drawRatingsTable() {
   ctx.font = "600 20px system-ui, sans-serif";
   ctx.fillText(`${monthName(month).toUpperCase()}  ·  PLAYER RATINGS  (${totalDays} DAYS · MIN ${n(minPlay)} DAYS)`, W / 2, 88);
 
-  // Table Container
   const tblY = headerH;
   const tblH = tblHeadH + Math.max(rated.length, 1) * rowH;
   rrect(pad, tblY, W - pad * 2, tblH, 16);
   ctx.fillStyle = "#1a2430";
   ctx.fill();
 
-  // Column X positions
   const cols = {
     rank: pad + 32, player: pad + 72, played: pad + 380, won: pad + 442, draw: pad + 504, lost: pad + 566,
     mom: pad + 630, perf: pad + 708, att: pad + 788, momS: pad + 868, loss: pad + 943, total: W - pad - 44,
   };
 
-  // Table Header
   ctx.fillStyle = "#9aa7b2";
   ctx.font = "700 16px system-ui, sans-serif";
   ctx.textAlign = "center";
@@ -200,7 +195,6 @@ async function drawRatingsTable() {
     rated.forEach((p, i) => {
       const y = tblY + tblHeadH + i * rowH;
 
-      // Top 3 subtle highlight
       if (i < 3) {
         ctx.fillStyle = i === 0 ? "rgba(245, 184, 0, 0.12)" : "rgba(255, 255, 255, 0.04)";
         ctx.fillRect(pad + 6, y, W - pad * 2 - 12, rowH);
@@ -208,13 +202,11 @@ async function drawRatingsTable() {
       ctx.fillStyle = "rgba(255,255,255,0.07)";
       ctx.fillRect(pad + 14, y, W - pad * 2 - 28, 1);
 
-      // Rank / Medal
       ctx.textAlign = "center";
       ctx.fillStyle = "#e8eef3";
       ctx.font = i < 3 ? "21px system-ui, sans-serif" : "700 17px system-ui, sans-serif";
       ctx.fillText(i < 3 ? MEDALS[i] : `${i + 1}`, cols.rank, y + 34);
 
-      // Avatar
       const ax = cols.player + 18, ay = y + rowH / 2, ar = 24;
       const img = imgMap[p.name];
       ctx.save();
@@ -237,7 +229,6 @@ async function drawRatingsTable() {
       }
       ctx.restore();
 
-      // Player Name (auto-truncated)
       ctx.textAlign = "left";
       ctx.fillStyle = "#e8eef3";
       ctx.font = "600 18px system-ui, sans-serif";
@@ -248,7 +239,6 @@ async function drawRatingsTable() {
       if (label !== p.name) label += "…";
       ctx.fillText(label, nameX, y + 34);
 
-      // Stats
       ctx.textAlign = "center";
       ctx.font = "500 17px system-ui, sans-serif";
       ctx.fillStyle = "#cbd5e1";
@@ -265,14 +255,12 @@ async function drawRatingsTable() {
       ctx.fillStyle = "#f87171";
       ctx.fillText(`−${p.failure.toFixed(2)}`, cols.loss, y + 34);
 
-      // Total Rating
       ctx.fillStyle = "#34d399";
       ctx.font = "800 19px system-ui, sans-serif";
       ctx.fillText(p.rating.toFixed(2), cols.total, y + 34);
     });
   }
 
-  // Footer with formula note (two lines)
   const line1 = "Rating(Max 10) = 5(Performance) + 3.5(Attendance) + 1.5(MOM) − 1(Losses)";
   const line2Main = "30% Attendance Required  ·  ";
   const line2Brand = "ACM Sports Academy";
@@ -394,7 +382,6 @@ function leaders() {
 async function drawLeadersCollage() {
   const cats = getLeaderCats().map((c) => ({ ...c, top: topThree(c.list, c.key) }));
 
-  // Preload unique player photos safely so canvas never taints
   const loadImg = (url) => new Promise((res) => {
     if (!url) return res(null);
     const img = new Image();
@@ -407,7 +394,6 @@ async function drawLeadersCollage() {
   const imgEntries = await Promise.all(names.map(async (nm) => [nm, await loadImg(photos[nm])]));
   const imgMap = Object.fromEntries(imgEntries);
 
-  // Layout dimensions
   const W = 1080, pad = 36, gap = 24;
   const cardW = (W - pad * 2 - gap) / 2;
   const headerH = 148, footerH = 64;
@@ -427,14 +413,12 @@ async function drawLeadersCollage() {
     ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
   };
 
-  // Background
   const bg = ctx.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, "#0d151d");
   bg.addColorStop(1, "#162330");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Top banner
   const ban = ctx.createLinearGradient(0, 0, W, 0);
   ban.addColorStop(0, "#125826");
   ban.addColorStop(0.5, "#1f8a3b");
@@ -454,27 +438,23 @@ async function drawLeadersCollage() {
 
   const ringColors = ["#f5b800", "#9ca3af", "#cd7f32"];
 
-  // Draw 2x2 cards
   cats.forEach((c, idx) => {
     const col = idx % 2, row = Math.floor(idx / 2);
     const x = pad + col * (cardW + gap);
     const y = headerH + (row === 0 ? 0 : row1H + gap);
     const h = row === 0 ? row1H : row2H;
 
-    // Card body
     ctx.save();
     rrect(x, y, cardW, h, 18);
     ctx.fillStyle = "#1a2430";
     ctx.fill();
     ctx.clip();
 
-    // Top accent bar & subtle header tint
     ctx.fillStyle = c.accent;
     ctx.fillRect(x, y, cardW, 6);
     ctx.fillStyle = c.accent + "1f";
     ctx.fillRect(x, y + 6, cardW, cardHeadH - 6);
 
-    // Card header text
     ctx.textAlign = "left";
     ctx.font = "700 28px system-ui, sans-serif";
     ctx.fillStyle = "#ffffff";
@@ -485,11 +465,9 @@ async function drawLeadersCollage() {
     ctx.fillStyle = "#9aa7b2";
     ctx.fillText(c.sub, x + 62, y + 68);
 
-    // Divider
     ctx.fillStyle = "rgba(255,255,255,0.08)";
     ctx.fillRect(x, y + cardHeadH, cardW, 1);
 
-    // Rows
     if (!c.top.length) {
       ctx.fillStyle = "#9aa7b2";
       ctx.font = "500 18px system-ui, sans-serif";
@@ -499,7 +477,6 @@ async function drawLeadersCollage() {
         const ry = y + cardHeadH + 14 + i * (rowH + rowGap);
         const rx = x + 14, rw = cardW - 28;
 
-        // Row pill
         rrect(rx, ry, rw, rowH, 12);
         ctx.fillStyle = rank === 1 ? "rgba(255, 208, 0, 0.14)" : "rgba(255, 255, 255, 0.05)";
         ctx.fill();
@@ -509,13 +486,11 @@ async function drawLeadersCollage() {
           ctx.stroke();
         }
 
-        // Medal
         ctx.textAlign = "center";
         ctx.font = "24px system-ui, sans-serif";
         ctx.fillStyle = "#ffffff";
         ctx.fillText(MEDALS[rank - 1], rx + 26, ry + 46);
 
-        // Avatar
         const ax = rx + 78, ay = ry + rowH / 2, ar = 35;
         const img = imgMap[p.name];
         ctx.save();
@@ -538,14 +513,12 @@ async function drawLeadersCollage() {
         }
         ctx.restore();
 
-        // Avatar ring
         ctx.beginPath();
         ctx.arc(ax, ay, ar, 0, Math.PI * 2);
         ctx.strokeStyle = ringColors[rank - 1] || "#64748b";
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
-        // Value pill
         const valText = c.val(p);
         ctx.font = "800 17px system-ui, sans-serif";
         const vw = Math.max(ctx.measureText(valText).width + 22, 68);
@@ -557,7 +530,6 @@ async function drawLeadersCollage() {
         ctx.fillStyle = "#ffffff";
         ctx.fillText(valText, vx + vw / 2, vy + 23);
 
-        // Player name
         ctx.textAlign = "left";
         ctx.font = "600 19px system-ui, sans-serif";
         ctx.fillStyle = "#e8eef3";
@@ -572,14 +544,12 @@ async function drawLeadersCollage() {
     }
     ctx.restore();
 
-    // Card outer border
     rrect(x, y, cardW, h, 18);
     ctx.strokeStyle = "rgba(255,255,255,0.08)";
     ctx.lineWidth = 1.5;
     ctx.stroke();
   });
 
-  // Footer
   const lLine = "Daily 6-a-side  ·  ";
   const lBrand = "ACM Sports Academy";
   const ly = H - 24;
@@ -662,22 +632,116 @@ function matches() {
   return `${summary}<h3 class="sec-head">Match Results</h3><div class="matches-list">${cards || `<div class="card muted">No matches yet.</div>`}</div>${moreBtn}`;
 }
 
+/* =========================================================
+   GALLERY WITH ALBUMS, SWIPE & ZOOM LIGHTBOX
+   ========================================================= */
 let galPhotos = [];
+let galAlbums = [];
+let activeAlbumId = "ALL";
+let lbPhotos = [];
+
+async function fetchAlbumsSafe() {
+  if (!c) return [];
+  try {
+    const { data: albRows, error } = await c
+      .from("gallery_albums")
+      .select("id,name,description,accent,created_at")
+      .order("created_at", { ascending: true });
+    if (error) return [];
+    return albRows ?? [];
+  } catch {
+    return [];
+  }
+}
 
 async function gallery() {
+  let rawPhotos = [];
   try {
-    galPhotos = await getGallery();
+    [rawPhotos, galAlbums] = await Promise.all([
+      getGallery(),
+      fetchAlbumsSafe(),
+    ]);
   } catch (e) {
     return `<div class="card muted">Could not load gallery: ${esc(e.message)}</div>`;
   }
-  if (!galPhotos.length) return `<div class="card muted">No photos yet.</div>`;
+
+  if (!rawPhotos.length) {
+    galPhotos = [];
+    return `<div class="card muted">No photos yet.</div>`;
+  }
+
+  const dailyWinners = galAlbums.find((a) => a.name === "Daily Winners") || galAlbums[0] || {
+    id: "daily-winners",
+    name: "Daily Winners",
+    description: "Match day & winner moments",
+    accent: "#eab308",
+  };
+
+  if (!galAlbums.some((a) => a.id === dailyWinners.id)) {
+    galAlbums = [dailyWinners, ...galAlbums];
+  }
+
+  const albumMap = Object.fromEntries(galAlbums.map((a) => [a.id, a]));
+
+  galPhotos = rawPhotos.map((p) => {
+    const resolvedId = p.album_id && albumMap[p.album_id] ? p.album_id : dailyWinners.id;
+    const alb = albumMap[resolvedId] || dailyWinners;
+    return {
+      ...p,
+      album_id: resolvedId,
+      album_name: alb.name,
+      album_accent: alb.accent || "#eab308",
+    };
+  });
+
+  if (activeAlbumId !== "ALL" && !albumMap[activeAlbumId]) {
+    activeAlbumId = "ALL";
+  }
+
+  const countByAlbum = galPhotos.reduce((acc, p) => {
+    acc[p.album_id] = (acc[p.album_id] || 0) + 1;
+    return acc;
+  }, {});
+
+  const albumBarHtml = `
+    <div class="gal-albums-bar" role="tablist" aria-label="Albums">
+      <button type="button" class="album-chip ${activeAlbumId === "ALL" ? "is-active" : ""}" data-album-tab="ALL" style="--album-accent:#1f8a3b">
+        <span>All Albums</span>
+        <small>${galPhotos.length}</small>
+      </button>
+      ${galAlbums.map((a) => {
+    const acc = a.accent || "#1f8a3b";
+    const cnt = countByAlbum[a.id] || 0;
+    const active = activeAlbumId === a.id;
+    return `<button type="button" class="album-chip ${active ? "is-active" : ""}" data-album-tab="${esc(a.id)}" style="--album-accent:${esc(acc)}">
+          <span class="album-dot"></span>
+          <span>${esc(a.name)}</span>
+          <small>${cnt}</small>
+        </button>`;
+  }).join("")}
+    </div>`;
+
+  const selectedAlbum = activeAlbumId !== "ALL" ? albumMap[activeAlbumId] : null;
+  const filteredPhotos = selectedAlbum
+    ? galPhotos.filter((p) => p.album_id === selectedAlbum.id)
+    : galPhotos;
+
+  const albumBannerHtml = selectedAlbum
+    ? `<div class="album-banner" style="--album-accent:${esc(selectedAlbum.accent || "#1f8a3b")}">
+        <div>
+          <div class="album-banner-title">${esc(selectedAlbum.name)}</div>
+          ${selectedAlbum.description ? `<div class="album-banner-desc">${esc(selectedAlbum.description)}</div>` : ""}
+        </div>
+        <span class="album-badge" style="--album-accent:${esc(selectedAlbum.accent || "#1f8a3b")}">${filteredPhotos.length} photo${filteredPhotos.length === 1 ? "" : "s"}</span>
+      </div>`
+    : "";
 
   const featured = galPhotos.filter((p) => p.featured);
   const stripItems = featured.length ? featured : galPhotos.slice(0, 8);
   const loopItems = stripItems.length >= 3 ? [...stripItems, ...stripItems] : stripItems;
   const duration = Math.max(18, stripItems.length * 4.5);
 
-  const carouselHtml = `
+  const carouselHtml = activeAlbumId === "ALL" ? `
     <section class="gal-hero">
       <div class="gal-hero-head">
         <h3>✨ Matchday Highlights</h3>
@@ -687,65 +751,213 @@ async function gallery() {
         <div class="gal-track">
           ${loopItems.map((p) => {
     const idx = galPhotos.indexOf(p);
-    const cap = esc(p.caption || "Morning Blasters");
-    return `<button type="button" class="gal-slide" data-gal-idx="${idx}">
+    const cap = esc(p.caption || p.album_name || "Morning Blasters");
+    return `<button type="button" class="gal-slide" data-gal-scope="all" data-gal-idx="${idx}">
               <img src="${esc(p.photo_url)}" alt="${cap}" loading="lazy">
               <div class="gal-slide-cap"><span>${cap}</span></div>
             </button>`;
   }).join("")}
         </div>
       </div>
-    </section>`;
+    </section>` : "";
 
   const masonryHtml = `
-    <h3 class="sec-head" style="margin-top:16px">All Moments</h3>
+    <h3 class="sec-head" style="margin-top:16px">${selectedAlbum ? esc(selectedAlbum.name) : "All Moments"}</h3>
     <div class="gal-masonry">
-      ${galPhotos.map((p, idx) => {
-    const cap = esc(p.caption || "");
-    return `<figure class="gal-tile" data-gal-idx="${idx}" role="button" tabindex="0">
-          <img src="${esc(p.photo_url)}" alt="${cap || "Morning Blasters"}" loading="lazy" onload="this.classList.add('is-loaded')">
-          ${cap ? `<figcaption>${cap}</figcaption>` : ""}
-        </figure>`;
-  }).join("")}
+      ${filteredPhotos.length
+      ? filteredPhotos.map((p, idx) => {
+        const cap = esc(p.caption || "");
+        return `<figure class="gal-tile album-theme" data-gal-scope="filtered" data-gal-idx="${idx}" role="button" tabindex="0" style="--album-accent:${esc(p.album_accent)}">
+              <div class="gal-tile-media">
+                <img src="${esc(p.photo_url)}" alt="${cap || esc(p.album_name)}" loading="lazy" onload="this.classList.add('is-loaded')">
+                <span class="gal-album-tag" style="--album-accent:${esc(p.album_accent)}">${esc(p.album_name)}</span>
+              </div>
+              ${cap ? `<figcaption>${cap}</figcaption>` : ""}
+            </figure>`;
+      }).join("")
+      : `<div class="card muted">No photos in this album yet.</div>`}
     </div>`;
 
-  return carouselHtml + masonryHtml;
+  return albumBarHtml + albumBannerHtml + carouselHtml + masonryHtml;
 }
 
-function openGalleryModal(startIdx) {
-  if (!galPhotos.length) return;
-  let cur = (startIdx + galPhotos.length) % galPhotos.length;
+function openGalleryModal(startIdx, scope = "all") {
+  const list = scope === "filtered"
+    ? (activeAlbumId === "ALL" ? galPhotos : galPhotos.filter((p) => p.album_id === activeAlbumId))
+    : galPhotos;
+  if (!list.length) return;
+  lbPhotos = list;
+
+  let cur = (startIdx + lbPhotos.length) % lbPhotos.length;
+  let scale = 1, panX = 0, panY = 0;
+  let isDragging = false, dragStartX = 0, dragStartY = 0;
+  let swipeStartX = 0, swipeStartY = 0;
+  let pinchStartDist = 0, pinchStartScale = 1;
+
   let dlg = $("#gal-dlg");
   if (!dlg) {
     dlg = document.createElement("dialog");
     dlg.id = "gal-dlg";
-    dlg.className = "gal-modal";
+    dlg.className = "gal-modal gal-zoom-modal";
     document.body.appendChild(dlg);
   }
 
-  const paint = () => {
-    const item = galPhotos[cur];
-    const dateStr = item.created_at ? dayName(item.created_at) : "";
-    dlg.innerHTML = `
-      <div class="gal-lb">
+  dlg.innerHTML = `
+    <div class="gal-lb">
+      <div class="gal-lb-stage" id="gal-stage">
         <button type="button" class="gal-lb-close" id="gal-x" aria-label="Close">✕</button>
-        <div class="gal-lb-stage">
-          ${galPhotos.length > 1 ? `<button type="button" class="gal-lb-nav prev" id="gal-prev" aria-label="Previous">‹</button>` : ""}
-          <img src="${esc(item.photo_url)}" alt="${esc(item.caption || "")}">
-          ${galPhotos.length > 1 ? `<button type="button" class="gal-lb-nav next" id="gal-next" aria-label="Next">›</button>` : ""}
+        ${lbPhotos.length > 1 ? `<button type="button" class="gal-lb-nav prev" id="gal-prev" aria-label="Previous">‹</button>` : ""}
+        <img id="gal-img" alt="" draggable="false">
+        ${lbPhotos.length > 1 ? `<button type="button" class="gal-lb-nav next" id="gal-next" aria-label="Next">›</button>` : ""}
+        <div class="gal-zoom-controls">
+          <button type="button" id="gal-z-out" aria-label="Zoom out">−</button>
+          <span id="gal-z-lbl">100%</span>
+          <button type="button" id="gal-z-in" aria-label="Zoom in">+</button>
+          <button type="button" id="gal-z-rst">Reset</button>
         </div>
-        <div class="gal-lb-foot">
-          <div>
-            <b>${esc(item.caption || "Morning Blasters")}</b>
-            ${dateStr ? `<small class="muted"> · ${dateStr}</small>` : ""}
-          </div>
-          <span class="muted">${cur + 1} / ${galPhotos.length}</span>
+      </div>
+      <div class="gal-lb-foot">
+        <div>
+          <span class="album-badge" id="gal-alb-badge"></span>
+          <b id="gal-cap"></b>
+          <small class="muted" id="gal-date"></small>
         </div>
-      </div>`;
-    dlg.querySelector("#gal-x").onclick = () => dlg.close();
-    const prev = dlg.querySelector("#gal-prev"), next = dlg.querySelector("#gal-next");
-    if (prev) prev.onclick = () => { cur = (cur - 1 + galPhotos.length) % galPhotos.length; paint(); };
-    if (next) next.onclick = () => { cur = (cur + 1) % galPhotos.length; paint(); };
+        <span class="muted" id="gal-cnt"></span>
+      </div>
+    </div>`;
+
+  const stage = dlg.querySelector("#gal-stage");
+  const img = dlg.querySelector("#gal-img");
+  const zLbl = dlg.querySelector("#gal-z-lbl");
+
+  const applyTransform = () => {
+    const maxPan = Math.max(0, (scale - 1) * 260);
+    panX = Math.max(-maxPan, Math.min(maxPan, panX));
+    panY = Math.max(-maxPan, Math.min(maxPan, panY));
+    img.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
+    img.style.cursor = scale > 1 ? (isDragging ? "grabbing" : "grab") : "zoom-in";
+    zLbl.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const resetZoom = () => {
+    scale = 1; panX = 0; panY = 0;
+    applyTransform();
+  };
+
+  const setZoom = (next) => {
+    scale = Math.max(1, Math.min(4, Number(next.toFixed(2))));
+    if (scale === 1) { panX = 0; panY = 0; }
+    applyTransform();
+  };
+
+  const paint = () => {
+    cur = (cur + lbPhotos.length) % lbPhotos.length;
+    const item = lbPhotos[cur];
+    const dateStr = item.created_at ? ` · ${dayName(item.created_at)}` : "";
+    img.src = item.photo_url;
+    img.alt = item.caption || item.album_name || "";
+    dlg.querySelector("#gal-cap").textContent = item.caption || "Morning Blasters";
+    dlg.querySelector("#gal-date").textContent = dateStr;
+    dlg.querySelector("#gal-cnt").textContent = `${cur + 1} / ${lbPhotos.length}`;
+    const badge = dlg.querySelector("#gal-alb-badge");
+    badge.textContent = item.album_name || "Daily Winners";
+    badge.style.setProperty("--album-accent", item.album_accent || "#eab308");
+    resetZoom();
+  };
+
+  dlg.querySelector("#gal-x").onclick = () => dlg.close();
+  const prev = dlg.querySelector("#gal-prev"), next = dlg.querySelector("#gal-next");
+  if (prev) prev.onclick = () => { cur--; paint(); };
+  if (next) next.onclick = () => { cur++; paint(); };
+
+  dlg.querySelector("#gal-z-in").onclick = () => setZoom(scale + 0.5);
+  dlg.querySelector("#gal-z-out").onclick = () => setZoom(scale - 0.5);
+  dlg.querySelector("#gal-z-rst").onclick = resetZoom;
+
+  img.ondblclick = () => (scale > 1 ? resetZoom() : setZoom(2));
+
+  stage.onwheel = (e) => {
+    e.preventDefault();
+    setZoom(scale + (e.deltaY < 0 ? 0.25 : -0.25));
+  };
+
+  img.onmousedown = (e) => {
+    if (scale <= 1) return;
+    e.preventDefault();
+    isDragging = true;
+    dragStartX = e.clientX - panX;
+    dragStartY = e.clientY - panY;
+    applyTransform();
+  };
+
+  window.onmousemove = (e) => {
+    if (!isDragging || scale <= 1) return;
+    panX = e.clientX - dragStartX;
+    panY = e.clientY - dragStartY;
+    applyTransform();
+  };
+
+  window.onmouseup = () => {
+    if (!isDragging) return;
+    isDragging = false;
+    applyTransform();
+  };
+
+  const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+  stage.ontouchstart = (e) => {
+    if (e.touches.length === 2) {
+      pinchStartDist = touchDist(e.touches[0], e.touches[1]);
+      pinchStartScale = scale;
+      isDragging = false;
+    } else if (e.touches.length === 1) {
+      const t = e.touches[0];
+      swipeStartX = t.clientX;
+      swipeStartY = t.clientY;
+      if (scale > 1) {
+        isDragging = true;
+        dragStartX = t.clientX - panX;
+        dragStartY = t.clientY - panY;
+      }
+    }
+  };
+
+  stage.ontouchmove = (e) => {
+    if (e.touches.length === 2 && pinchStartDist > 0) {
+      e.preventDefault();
+      setZoom(pinchStartScale * (touchDist(e.touches[0], e.touches[1]) / pinchStartDist));
+    } else if (e.touches.length === 1 && isDragging && scale > 1) {
+      e.preventDefault();
+      const t = e.touches[0];
+      panX = t.clientX - dragStartX;
+      panY = t.clientY - dragStartY;
+      applyTransform();
+    }
+  };
+
+  stage.ontouchend = (e) => {
+    if (e.touches.length < 2) pinchStartDist = 0;
+    if (isDragging) {
+      isDragging = false;
+      applyTransform();
+      return;
+    }
+    if (scale === 1 && lbPhotos.length > 1 && e.changedTouches.length === 1) {
+      const dx = e.changedTouches[0].clientX - swipeStartX;
+      const dy = e.changedTouches[0].clientY - swipeStartY;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        if (dx < 0) cur++; else cur--;
+        paint();
+      }
+    }
+  };
+
+  dlg.onkeydown = (e) => {
+    if (e.key === "ArrowLeft" && lbPhotos.length > 1) { cur--; paint(); }
+    else if (e.key === "ArrowRight" && lbPhotos.length > 1) { cur++; paint(); }
+    else if (e.key === "+" || e.key === "=") setZoom(scale + 0.5);
+    else if (e.key === "-") setZoom(scale - 0.5);
+    else if (e.key === "0") resetZoom();
   };
 
   paint();
@@ -787,20 +999,18 @@ async function fund() {
   if (!fundHistCache && c) {
     let payments = [];
     let matchRows = [];
-    if (!fundHistCache && c) {
-      try {
-        const [payRes, matchRes] = await Promise.all([
-          c.from("fund_payments").select("player_id,amount,paid_date"),
-          c.from("match_players").select("player_id,time,is_gk,position,matches(date)"),
-        ]);
-        payments = payRes.data ?? [];
-        matchRows = matchRes.data ?? [];
-      } catch {
-        payments = [];
-        matchRows = [];
-      }
-      fundHistCache = { payments, matchRows };
+    try {
+      const [payRes, matchRes] = await Promise.all([
+        c.from("fund_payments").select("player_id,amount,paid_date"),
+        c.from("match_players").select("player_id,time,is_gk,position,matches(date)"),
+      ]);
+      payments = payRes.data ?? [];
+      matchRows = matchRes.data ?? [];
+    } catch {
+      payments = [];
+      matchRows = [];
     }
+    fundHistCache = { payments, matchRows };
   }
 
   const feeForRow = (r) => {
@@ -1102,7 +1312,6 @@ async function drawFundImage(kind) {
     return cv;
   }
 
-  // Pending or Extra Paid player list image
   const isPend = kind === "pending";
   const byWarnAndAmt = (a, b) =>
     (b.warning_level ?? 0) - (a.warning_level ?? 0) || a.balance - b.balance;
@@ -1197,13 +1406,11 @@ async function drawFundImage(kind) {
         ctx.fill();
       }
 
-      // Rank number
       ctx.textAlign = "left";
       ctx.fillStyle = "#9aa7b2";
       ctx.font = "700 20px system-ui, sans-serif";
       ctx.fillText(`${i + 1}.`, pad + 24, y + 40);
 
-      // Circular player avatar
       const ax = pad + 92, ay = y + rowH / 2, ar = 30;
       const img = imgMap[x.name];
       ctx.save();
@@ -1226,20 +1433,17 @@ async function drawFundImage(kind) {
       }
       ctx.restore();
 
-      // Avatar border ring
       ctx.beginPath();
       ctx.arc(ax, ay, ar, 0, Math.PI * 2);
       ctx.strokeStyle = wl && warnStyles[wl] ? warnStyles[wl].pill : accent;
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Player name
       ctx.textAlign = "left";
       ctx.fillStyle = "#e8eef3";
       ctx.font = "600 22px system-ui, sans-serif";
       ctx.fillText(x.name, pad + 130, y + 40);
 
-      // Warning pill next to name
       if (wl && warnStyles[wl]) {
         const nameW = ctx.measureText(x.name).width;
         const bx = pad + 142 + nameW;
@@ -1254,7 +1458,6 @@ async function drawFundImage(kind) {
         ctx.fillText(badgeTxt, bx + bw / 2, y + 36);
       }
 
-      // Amount
       ctx.textAlign = "right";
       ctx.fillStyle = accent;
       ctx.font = "800 23px system-ui, sans-serif";
@@ -1264,7 +1467,6 @@ async function drawFundImage(kind) {
     });
   }
 
-  // Total bar
   const ty = H - 84;
   rrect(ctx, pad, ty, W - pad * 2, 56, 14);
   ctx.fillStyle = isPend ? "rgba(239,68,68,0.18)" : "rgba(34,197,94,0.18)";
@@ -1347,6 +1549,13 @@ function openMatch(date, cardEl) {
       </div>`).join("")
     : `<div class="muted" style="font-size:.82rem">No substitutes</div>`;
 
+  const momCenterHtml = moms.length
+    ? `<div class="md-center-mom">
+        <div class="md-mom-title">★ MAN OF THE MATCH</div>
+        <div class="md-mom-list">${moms.map((p) => `<div class="mp-sub ${blue.includes(p) ? "blue" : "red"}">${avatar(p.name)}<span class="mp-sub-name">${esc(nickOf(p))}</span><span class="mp-time">${timeTag(p)}</span></div>`).join("")}</div>
+      </div>`
+    : `<div class="md-midline"></div>`;
+
   const box = document.createElement("div");
   box.className = "md-expand";
   box.innerHTML = `<div class="md-expand-inner">
@@ -1355,13 +1564,13 @@ function openMatch(date, cardEl) {
       <button class="md-collapse-btn" data-collapse>▲ Collapse</button>
     </div>
     <div class="md-body">
-      <div class="md-pitch">
+      <div class="md-pitch md-pitch-vertical">
         <div class="md-half red-half">
           <div class="mp-row">${node(A.red.slots.GK, "red", "GK")}</div>
           <div class="mp-row">${node(A.red.slots.RWB, "red", "RWB")}${node(A.red.slots.CB, "red", "CB")}${node(A.red.slots.LWB, "red", "LWB")}</div>
           <div class="mp-row">${node(A.red.slots.RF, "red", "RF")}${node(A.red.slots.LF, "red", "LF")}</div>
         </div>
-        <div class="md-midline"></div>
+        ${momCenterHtml}
         <div class="md-half blue-half">
           <div class="mp-row">${node(A.blue.slots.LF, "blue", "LF")}${node(A.blue.slots.RF, "blue", "RF")}</div>
           <div class="mp-row">${node(A.blue.slots.LWB, "blue", "LWB")}${node(A.blue.slots.CB, "blue", "CB")}${node(A.blue.slots.RWB, "blue", "RWB")}</div>
@@ -1369,8 +1578,6 @@ function openMatch(date, cardEl) {
         </div>
       </div>
       <div class="md-side">
-        ${moms.length ? `<div class="md-sec"><h4 class="md-mom-title">★ MAN OF THE MATCH</h4>
-          <div class="md-mom-list">${moms.map((p) => `<div class="mp-sub ${blue.includes(p) ? "blue" : "red"}">${avatar(p.name)}<span class="mp-sub-name">${esc(nickOf(p))}</span><span class="mp-time">${timeTag(p)}</span></div>`).join("")}</div></div>` : ""}
         <div class="md-subs-grid">
           <div class="md-sec"><h4 class="red">RED SUBSTITUTES</h4>${subList(A.red.subs, "red")}</div>
           <div class="md-sec"><h4 class="blue">BLUE SUBSTITUTES</h4>${subList(A.blue.subs, "blue")}</div>
@@ -1413,7 +1620,14 @@ async function render() {
 }
 
 view.addEventListener("click", async (e) => {
-  const gi = e.target.closest("[data-gal-idx]"); if (gi) return openGalleryModal(+gi.dataset.galIdx);
+  const albTab = e.target.closest("[data-album-tab]");
+  if (albTab) {
+    activeAlbumId = albTab.dataset.albumTab;
+    render();
+    return;
+  }
+  const gi = e.target.closest("[data-gal-idx]");
+  if (gi) return openGalleryModal(+gi.dataset.galIdx, gi.dataset.galScope || "all");
   const pl = e.target.closest("[data-player]"); if (pl) return openPlayer(pl.dataset.player);
   const mc = e.target.closest("[data-match]"); if (mc) return openMatch(mc.dataset.match, mc);
   const sf = e.target.closest("[data-share-fund]"); if (sf) return shareFund(sf.dataset.shareFund);

@@ -30,8 +30,6 @@ export async function getMonths() {
   return [...new Set(data.map((r) => r.date.slice(0, 7)))];
 }
 
-
-
 export async function getMonth(m) {
   if (!live) return (await fetch(`data/${m}.json`)).json();
   const c = await sb();
@@ -54,7 +52,6 @@ export async function getFund() {
   ]);
   if (error) throw error;
   if (e2) throw e2;
-
 
   const dates = (daily ?? []).map((r) => r.date);
   const countsByDate = {};
@@ -103,9 +100,10 @@ export async function getFund() {
 }
 
 export async function getFundHistory() {
+  const client = await sb();
   const [{ data: payments, error: pErr }, { data: matchRows, error: mErr }] = await Promise.all([
-    c.from("fund_payments").select("player_id,amount,paid_date"),
-    c.from("match_players").select("player_id,time,is_gk,position,matches(date)"),
+    client.from("fund_payments").select("player_id,amount,paid_date"),
+    client.from("match_players").select("player_id,time,is_gk,position,matches(date)"),
   ]);
   if (pErr) throw pErr;
   if (mErr) throw mErr;
@@ -114,6 +112,17 @@ export async function getFundHistory() {
     payments: payments ?? [],
     matchRows: matchRows ?? [],
   };
+}
+
+export async function getAlbums() {
+  if (!live) return [];
+  const client = await sb();
+  const { data, error } = await client
+    .from("gallery_albums")
+    .select("id,name,description,accent,created_at")
+    .order("created_at", { ascending: true });
+  if (error) return [];
+  return data ?? [];
 }
 
 export async function getGallery() {
