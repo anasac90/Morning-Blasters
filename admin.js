@@ -1083,16 +1083,12 @@ function compressImage(file, maxW = 1280, quality = 0.8) {
 }
 
 async function fetchAlbumsAdmin() {
-  try {
-    const { data: albRows, error } = await c
-      .from("gallery_albums")
-      .select("id,name,description,accent,created_at")
-      .order("created_at", { ascending: true });
-    if (error) return { albums: [], missingTable: true };
-    return { albums: albRows ?? [], missingTable: false };
-  } catch {
-    return { albums: [], missingTable: true };
-  }
+  const { data: albRows, error } = await c
+    .from("gallery_albums")
+    .select("id,name,description,accent,created_at")
+    .order("created_at", { ascending: true });
+  if (error) return { albums: [], errorMessage: error.message };
+  return { albums: albRows ?? [], errorMessage: "" };
 }
 
 async function galleryPane() {
@@ -1118,8 +1114,12 @@ async function galleryPane() {
       .map((a) => `<option value="${esc(a.id)}" ${a.id === selectedId ? "selected" : ""}>${esc(a.name)}</option>`)
       .join("");
 
-  const albumsSectionHtml = albState.missingTable
-    ? `<div class="card muted">Run the <code>gallery_albums</code> SQL migration first to add/edit/delete albums. Existing photos default to <b>Daily Winners</b>.</div>`
+  const albumsSectionHtml = albState.errorMessage
+    ? `<div class="card">
+        <h3 style="margin-top:0">🗂️ Albums</h3>
+        <p class="red" style="margin:0">Could not load albums: ${esc(albState.errorMessage)}</p>
+        <p class="muted" style="margin:6px 0 0;font-size:.84rem">If the table isn't created yet, run the <code>gallery_albums</code> migration. If it exists, check Row Level Security (RLS) policies on <code>gallery_albums</code>.</p>
+      </div>`
     : `<div class="card">
         <h3 style="margin-top:0">🗂️ Albums</h3>
         <form id="alb-form" class="adm-album-form">
@@ -1225,7 +1225,8 @@ async function galleryPane() {
         const id = btn.dataset.albDel;
         if (!confirm("Delete this album? Photos inside will be moved to Daily Winners.")) return;
         if (defaultAlbumId) {
-          await c.from("gallery_photos").update({ album_id: defaultAlbumId }).eq("album_id", id);
+          const { error: mErr } = await c.from("gallery_photos").update({ album_id: defaultAlbumId }).eq("album_id", id);
+          if (mErr) return alert(mErr.message);
         }
         const { error: dErr } = await c.from("gallery_albums").delete().eq("id", id);
         if (dErr) return alert(dErr.message);
@@ -1275,19 +1276,22 @@ async function galleryPane() {
 
   document.querySelectorAll("[data-gcap]").forEach((inp) => {
     inp.onchange = async () => {
-      await c.from("gallery_photos").update({ caption: inp.value.trim() }).eq("id", inp.dataset.gcap);
+      const { error: uErr } = await c.from("gallery_photos").update({ caption: inp.value.trim() }).eq("id", inp.dataset.gcap);
+      if (uErr) alert(uErr.message);
     };
   });
 
   document.querySelectorAll("[data-galbum]").forEach((selEl) => {
     selEl.onchange = async () => {
-      await c.from("gallery_photos").update({ album_id: selEl.value || null }).eq("id", selEl.dataset.galbum);
+      const { error: uErr } = await c.from("gallery_photos").update({ album_id: selEl.value || null }).eq("id", selEl.dataset.galbum);
+      if (uErr) alert(uErr.message);
     };
   });
 
   document.querySelectorAll("[data-gfeat]").forEach((cb) => {
     cb.onchange = async () => {
-      await c.from("gallery_photos").update({ featured: cb.checked }).eq("id", cb.dataset.gfeat);
+      const { error: uErr } = await c.from("gallery_photos").update({ featured: cb.checked }).eq("id", cb.dataset.gfeat);
+      if (uErr) alert(uErr.message);
     };
   });
 
@@ -1296,8 +1300,9 @@ async function galleryPane() {
       if (!confirm("Delete this photo?")) return;
       const card = a.closest("[data-gid]");
       const id = card.dataset.gid, path = card.dataset.gpath;
-      await c.storage.from("gallery").remove([path]);
-      await c.from("gallery_photos").delete().eq("id", id);
+      if (path) await c.storage.from("gallery").remove([path]);
+      const { error: dErr } = await c.from("gallery_photos").delete().eq("id", id);
+      if (dErr) return alert(dErr.message);
       galleryPane();
     };
   });
