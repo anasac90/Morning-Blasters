@@ -65,7 +65,7 @@ function ratings() {
   const rated = players.filter((p) => p.eligible).sort(byRating);
   const unrated = players.filter((p) => !p.eligible).sort(byPlayed);
 
-  const rows = rated.map((p, i) => `<tr><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${plink(p.name)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td>
+  const rows = rated.map((p, i) => `<tr><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${plink(p.name)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.tie)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td>
     <td>${p.performance.toFixed(2)}</td><td>${p.attendance.toFixed(2)}</td><td>${p.momScore.toFixed(2)}</td><td>−${p.failure.toFixed(2)}</td><td class="rating">${p.rating.toFixed(2)}</td></tr>`).join("");
 
   const podiumLabel = (p) => p.nick || p.nickname || p.name;
@@ -85,8 +85,8 @@ function ratings() {
         <div class="unrated-search-wrap">
           <input type="search" id="unrated-search" placeholder="Search player…" aria-label="Search other players">
         </div>
-        <div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Lost</th><th>MOM</th></tr></thead>
-        <tbody id="unrated-body">${unrated.map((p, i) => `<tr data-name="${esc(p.name.toLowerCase())}"><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${plink(p.name)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td></tr>`).join("")}</tbody></table></div></details>`
+        <div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Draw</th><th>Lost</th><th>MOM</th></tr></thead>
+        <tbody id="unrated-body">${unrated.map((p, i) => `<tr data-name="${esc(p.name.toLowerCase())}"><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${plink(p.name)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.tie)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td></tr>`).join("")}</tbody></table></div></details>`
     : "";
 
   return `<div class="podium">${podium}</div>
@@ -99,7 +99,7 @@ function ratings() {
         <button class="btn-wa" data-share-ratings>📤 Share Image</button>
       </div>
       <div class="table-wrap"><table class="rating-table">
-        <thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Lost</th><th>MOM</th><th>Perf /5</th><th>Att /3.5</th><th>MOM /1.5</th><th>Loss</th><th>Total /10</th></tr></thead>
+        <thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Draw</th><th>Lost</th><th>MOM</th><th>Perf /5</th><th>Att /3.5</th><th>MOM /1.5</th><th>Loss</th><th>Total /10</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
       <p class="muted" style="margin:12px 0 0;font-size:.82rem;text-align:center;line-height:1.5">
@@ -168,17 +168,8 @@ async function drawRatingsTable() {
 
   // Column X positions
   const cols = {
-    rank: pad + 32,
-    player: pad + 72,
-    played: pad + 420,
-    won: pad + 490,
-    lost: pad + 555,
-    mom: pad + 620,
-    perf: pad + 700,
-    att: pad + 785,
-    momS: pad + 870,
-    loss: pad + 950,
-    total: W - pad - 44,
+    rank: pad + 32, player: pad + 72, played: pad + 380, won: pad + 442, draw: pad + 504, lost: pad + 566,
+    mom: pad + 630, perf: pad + 708, att: pad + 788, momS: pad + 868, loss: pad + 943, total: W - pad - 44,
   };
 
   // Table Header
@@ -191,6 +182,7 @@ async function drawRatingsTable() {
   ctx.textAlign = "center";
   ctx.fillText("P", cols.played, tblY + 30);
   ctx.fillText("W", cols.won, tblY + 30);
+  ctx.fillText("D", cols.draw, tblY + 30);
   ctx.fillText("L", cols.lost, tblY + 30);
   ctx.fillText("MOM", cols.mom, tblY + 30);
   ctx.fillText("PERF", cols.perf, tblY + 30);
@@ -262,6 +254,7 @@ async function drawRatingsTable() {
       ctx.fillStyle = "#cbd5e1";
       ctx.fillText(n(p.played), cols.played, y + 34);
       ctx.fillText(n(p.won), cols.won, y + 34);
+      ctx.fillText(n(p.tie), cols.draw, y + 34);
       ctx.fillText(n(p.lost), cols.lost, y + 34);
       ctx.fillText(n(p.mom), cols.mom, y + 34);
 
@@ -1301,7 +1294,7 @@ function openPlayer(name) {
   const d = $("#pl");
   d.innerHTML = `${avatar(p.name)}<h2>${esc(p.name)}</h2><p class="muted">${monthName(month)}</p>
     <div class="rating" style="font-size:2.2rem">${p.rating != null ? p.rating.toFixed(2) : "—"}</div><div class="muted">${rank ? "Rank #" + rank : "Not rated (low attenance)"}</div>
-    <div class="grid"><div><b>${n(p.played)}</b>Played</div><div><b>${n(p.won)}</b>Won</div><div><b>${n(p.lost)}</b>Lost</div><div><b>${n(p.mom)}</b>MOM</div></div>
+    <div class="grid" style="grid-template-columns:repeat(5,1fr)"><div><b>${n(p.played)}</b>Played</div><div><b>${n(p.won)}</b>Won</div><div><b>${n(p.tie)}</b>Draw</div><div><b>${n(p.lost)}</b>Lost</div><div><b>${n(p.mom)}</b>MOM</div></div>
     <button class="btn" id="shp">Share as image</button><button class="btn alt" id="cl">Close</button>`;
   d.showModal();
   $("#cl").onclick = () => d.close();

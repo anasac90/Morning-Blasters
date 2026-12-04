@@ -258,12 +258,13 @@ export async function drawPlayerCard(p, { photo, label: monthLabel, rank } = {})
     g.fillStyle = "#cfe"; g.font = "500 28px system-ui, Arial"; g.fillText("RATING / 10" + (rank ? `  ·  RANK #${rank}` : ""), S / 2, 745);
   } else { g.fillStyle = "#cfe"; g.font = "500 32px system-ui, Arial"; g.fillText("Not rated this month (below minimum days)", S / 2, 690); }
   const n = (v) => (Number.isInteger(v) ? v : v.toFixed(1));
-  const stats = [["PLAYED", n(p.played)], ["WON", n(p.won)], ["LOST", n(p.lost)], ["MOM", n(p.mom)]];
+  const stats = [["PLAYED", n(p.played)], ["WON", n(p.won)], ["DRAW", n(p.tie)], ["LOST", n(p.lost)], ["MOM", n(p.mom)]];
+  const bw = 188, gap = 14, x0 = (S - (stats.length * bw + (stats.length - 1) * gap)) / 2;
   stats.forEach(([k, v], i) => {
-    const x = 150 + i * 260, y = 800;
-    g.fillStyle = "#ffffff1a"; g.beginPath(); g.roundRect(x - 110, y, 220, 170, 24); g.fill();
-    g.fillStyle = "#fff"; g.font = "800 80px system-ui, Arial"; g.fillText(v, x, y + 90);
-    g.fillStyle = "#cfe"; g.font = "600 26px system-ui, Arial"; g.fillText(k, x, y + 140);
+    const bx = x0 + bw / 2 + i * (bw + gap), y = 800;
+    g.fillStyle = "#ffffff1a"; g.beginPath(); g.roundRect(bx - bw / 2, y, bw, 170, 24); g.fill();
+    g.fillStyle = "#fff"; g.font = "800 72px system-ui, Arial"; g.fillText(v, bx, y + 88);
+    g.fillStyle = "#cfe"; g.font = "600 24px system-ui, Arial"; g.fillText(k, bx, y + 140);
   });
   g.fillStyle = "#cfe"; g.font = "500 26px system-ui, Arial"; g.fillText("ACM Sports Academy · https://tinyurl.com/Morning-Blasters", S / 2, 1035);
   return c;
