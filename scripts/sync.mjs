@@ -5,7 +5,6 @@
 // Needs Node 20.6+ and:  cd scripts && npm install
 import ExcelJS from "exceljs";
 import { createClient } from "@supabase/supabase-js";
-import { buildMatchRows } from "./sync-merge.mjs";
 
 const args = process.argv.slice(2);
 const dry = args.includes("--dry");
@@ -91,7 +90,6 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
   console.log(`${file}: ${days.length} days, ${entries} player entries`);
   if (dry) {
     days.slice(-3).forEach((d) => console.log("  ", d.date, `${d.blue}:${d.red}`, d.players.length, "players"));
-    days.filter((d) => d.blue === d.red).forEach((d) => console.log(`   ${d.date} is a draw: Excel has no team information, so saved teams in the database are kept`));
     console.log(`   fund as of ${asOf}: ${owing.length} pending (₹${-owing.reduce((a, b) => a + b, 0)}), ${extra.length} paid extra (₹${extra.reduce((a, b) => a + b, 0)})`);
     continue;
   }
@@ -106,33 +104,89 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
   const id = Object.fromEntries(pl.map((p) => [p.name, p.id]));
   const defaultPos = Object.fromEntries(pl.map((p) => [p.name, p.position]));
 
+
+
   r = await sb.from("matches").upsert(days.map((d) => ({ date: d.date, blue_score: d.blue, red_score: d.red })), { onConflict: "date" }).select("id,date");
   if (r.error) fail("matches", r.error);
   const mid = Object.fromEntries(r.data.map((x) => [x.date, x.id]));
+
   const matchIds = r.data.map((x) => x.id);
 
-  // What the admin already saved (teams, positions, SUB role, MOM, short-play rows, players on both teams)
+  // Preserve manually set Role (is_sub), Position, and Short (PART) rows before replacing
   const { data: existing, error: eOld } = await sb
     .from("match_players")
     .select("match_id,player_id,team,time,is_gk,mom,position,is_sub")
     .in("match_id", matchIds);
   if (eOld) fail("read existing match_players", eOld);
 
-  const { rows, unknownTeamDays } = buildMatchRows({ days, mid, id, defaultPos, existing: existing ?? [] });
+  const prevExact = new Map();
+  const prevByPlayer = new Map();
+  const partRows = [];
+  for (const ex of existing ?? []) {
+    if (ex.time === "PART") partRows.push(ex);
+    const saved = { position: ex.position, is_sub: ex.is_sub };
+    prevExact.set(`${ex.match_id}|${ex.player_id}|${ex.team}`, saved);
+    if (!prevByPlayer.has(`${ex.match_id}|${ex.player_id}`)) {
+      prevByPlayer.set(`${ex.match_id}|${ex.player_id}`, saved);
+    }
+  }
 
   const del = await sb.from("match_players").delete().in("match_id", matchIds);
   if (del.error) fail("clear old rows", del.error);
+
+  const seen = new Set();
+  const rows = days.flatMap((d) => d.players.map((p, i) => {
+    const draw = d.blue === d.red, blue = draw ? i % 2 === 0 : (p.result === "WON") === (d.blue > d.red);
+    const match_id = mid[d.date], player_id = id[p.name], team = blue ? "blue" : "red";
+    const is_gk_ht = /GK\s*\+\s*HT/i.test(p.time);
+    const is_ht_gk = !is_gk_ht && /HT/i.test(p.time) && /GK/i.test(p.time);
+    const is_full_gk = !is_gk_ht && !is_ht_gk && /GK/i.test(p.time);
+    const key = `${match_id}|${player_id}|${team}`;
+    seen.add(key);
+    const old = prevExact.get(key) ?? prevByPlayer.get(`${match_id}|${player_id}`);
+    const position = old?.position || (is_full_gk || is_ht_gk ? "GK" : defaultPos[p.name] || "");
+    const time = is_gk_ht
+      ? "GK + HT"
+      : is_ht_gk
+        ? "HT (GK)"
+        : is_full_gk
+          ? "FT (GK)"
+          : /^HT/i.test(p.time)
+            ? "HT"
+            : "FT";
+    return {
+      match_id,
+      player_id,
+      team,
+      time,
+      is_gk: is_full_gk || is_ht_gk || position === "GK",
+      mom: p.mom,
+      position,
+      is_sub: old?.is_sub ?? false,
+    };
+  }));
+
+  // Keep any manually added Short (PART) entries from Daily Match
+  for (const ex of partRows) {
+    const key = `${ex.match_id}|${ex.player_id}|${ex.team}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      rows.push({
+        match_id: ex.match_id,
+        player_id: ex.player_id,
+        team: ex.team,
+        time: "PART",
+        is_gk: false,
+        mom: false,
+        position: ex.position || null,
+        is_sub: ex.is_sub ?? false,
+      });
+    }
+  }
+
   const ins = await sb.from("match_players").insert(rows);
-  if (ins.error) {
-    // put the old rows back so a failed insert never leaves a day empty
-    await sb.from("match_players").insert(existing ?? []);
-    fail("entries", ins.error);
-  }
+  if (ins.error) fail("entries", ins.error);
   console.log(`  ✔ synced ${days.length} days`);
-  for (const [date, who] of Object.entries(unknownTeamDays)) {
-    console.log(`  ⚠ ${date}: draw with no saved lineup – Excel cannot tell the teams, so ${who.length} players got placeholder teams.`);
-    console.log(`    Open Admin → Daily match for ${date} and set the real teams (stats are already correct for a draw).`);
-  }
 
   // Daily committee fund history (safe to upsert for any month)
   if (fundDaily.length) {
@@ -149,22 +203,17 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
     continue;
   }
 
-  // Update balances in place so warning_level and last_paid_date set in the admin are NOT wiped.
+  // Clear old/stale rows so removed or renamed players don't linger
+  const delF = await sb.from("fund").delete().not("player_id", "is", null);
+  if (delF.error) fail("clear old fund", delF.error);
+
   const fundRows = names
     .filter((n) => balances[n] && balances[n] !== 0)
     .map((n) => ({ player_id: id[n], balance: balances[n], as_of: asOf, updated_at: new Date().toISOString() }));
+
   if (fundRows.length) {
-    const f = await sb.from("fund").upsert(fundRows, { onConflict: "player_id" });
+    const f = await sb.from("fund").insert(fundRows);
     if (f.error) fail("fund", f.error);
-  }
-  // Remove rows of players who now have a zero balance so they don't linger
-  const keep = new Set(fundRows.map((x) => x.player_id));
-  const { data: allFund, error: eF } = await sb.from("fund").select("player_id");
-  if (eF) fail("read fund", eF);
-  const stale = (allFund ?? []).map((x) => x.player_id).filter((p) => !keep.has(p));
-  for (let i = 0; i < stale.length; i += 40) {
-    const delF = await sb.from("fund").delete().in("player_id", stale.slice(i, i + 40));
-    if (delF.error) fail("clear old fund", delF.error);
   }
   console.log(`  ✔ fund updated for ${fundRows.length} players (as of ${asOf})`);
 }
