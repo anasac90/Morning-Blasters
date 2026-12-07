@@ -9,6 +9,7 @@ import { buildMatchRows } from "./sync-merge.mjs";
 
 const args = process.argv.slice(2);
 const dry = args.includes("--dry");
+const backfill = args.includes("--backfill");   // first run after adding the warning feature: record payment dates but keep existing warnings
 const files = args.filter((a) => !a.startsWith("--"));
 const { SUPABASE_URL, SUPABASE_ANON_KEY, SYNC_EMAIL, SYNC_PASSWORD } = process.env;
 if (!files.length) { console.log("Give at least one Excel file."); process.exit(1); }
@@ -30,11 +31,24 @@ async function readDays(path) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(path);
   const ws = wb.worksheets[0];
-  const days = [], balances = {}, fundDaily = [];
+  const days = [], balances = {}, fundDaily = [], arrearsPaid = {};
+  const prevQ = new Map();   // running balance per player at the end of the previous day block
   let lastCol = null;
   for (let c = FIRST_DAY_COL; c <= ws.columnCount; c += BLOCK) {
     const d = val(ws.getCell(HEADER_ROW, c));
     if (!(d instanceof Date)) continue;
+    const iso = d.toISOString().slice(0, 10);
+    // Arrears payment = a PENDING player whose balance went UP on this day. Paying only the day's own fee leaves the
+    // balance unchanged, so it does not count. (Balance before the first day of the sheet = "Pre Balance", column C.)
+    for (let r = FIRST_PLAYER_ROW; val(ws.getCell(r, 5)); r++) {
+      const name = String(val(ws.getCell(r, 5))).trim();
+      const raw = val(ws.getCell(r, c + 5));
+      const q = raw == null || raw === "" ? NaN : Number(raw);
+      if (Number.isNaN(q)) continue;
+      const before = prevQ.has(name) ? prevQ.get(name) : Number(val(ws.getCell(r, 3))) || 0;
+      if (before < 0 && q - before > 0.009) arrearsPaid[name] = iso;
+      prevQ.set(name, q);
+    }
     const blue = Number(val(ws.getCell(SCORE_ROW, c + 2))) || 0;
     const red = Number(val(ws.getCell(SCORE_ROW, c + 4))) || 0;
     const players = [];
@@ -49,7 +63,6 @@ async function readDays(path) {
       }
     }
     if (players.length) {
-      const iso = d.toISOString().slice(0, 10);
       days.push({ date: iso, blue, red, players });
       fundDaily.push({
         date: iso,
@@ -71,7 +84,7 @@ async function readDays(path) {
       if (!Number.isNaN(b)) balances[name] = b;
     }
   }
-  return { days, balances, fundDaily, asOf: days.length ? days[days.length - 1].date : null };
+  return { days, balances, fundDaily, arrearsPaid, asOf: days.length ? days[days.length - 1].date : null };
 }
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -85,13 +98,14 @@ if (!dry) {
 }
 
 for (const file of files.filter((f) => !f.startsWith("--"))) {
-  const { days, balances, fundDaily, asOf } = await readDays(file);
+  const { days, balances, fundDaily, arrearsPaid, asOf } = await readDays(file);
   const owing = Object.values(balances).filter((b) => b < 0), extra = Object.values(balances).filter((b) => b > 0);
   const entries = days.reduce((n, d) => n + d.players.length, 0);
   console.log(`${file}: ${days.length} days, ${entries} player entries`);
   if (dry) {
     days.slice(-3).forEach((d) => console.log("  ", d.date, `${d.blue}:${d.red}`, d.players.length, "players"));
     days.filter((d) => d.blue === d.red).forEach((d) => console.log(`   ${d.date} is a draw: Excel has no team information, so the teams saved in the database are kept`));
+    console.log(`   ${Object.keys(arrearsPaid).length} player(s) paid toward a pending balance in this file (their match-day counter restarts)`);
     console.log(`   fund as of ${asOf}: ${owing.length} pending (₹${-owing.reduce((a, b) => a + b, 0)}), ${extra.length} paid extra (₹${extra.reduce((a, b) => a + b, 0)})`);
     continue;
   }
@@ -149,8 +163,7 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
   const { data: latest } = await sb.from("fund").select("as_of").order("as_of", { ascending: false }).limit(1);
   if (latest?.[0]?.as_of && latest[0].as_of > asOf) {
     console.log(`  (fund skipped: database already has newer balances from ${latest[0].as_of})`);
-    continue;
-  }
+  } else {
 
   // Update balances in place so warning_level and last_paid_date set in the admin are NOT wiped.
   const fundRows = names
@@ -170,4 +183,29 @@ for (const file of files.filter((f) => !f.startsWith("--"))) {
     if (delF.error) fail("clear old fund", delF.error);
   }
   console.log(`  ✔ fund updated for ${fundRows.length} players (as of ${asOf})`);
+  }
+
+  // Players who paid toward their pending balance: restart their match-day counter and clear their warning.
+  // A payment only counts when it is NEWER than the last one we know about, so running the sync again changes nothing
+  // (and never wipes a warning the admin gave after that payment).
+  const payers = Object.entries(arrearsPaid).filter(([n]) => id[n]);
+  if (payers.length) {
+    const known = {};
+    for (let i = 0; i < payers.length; i += 40) {
+      const { data: fr, error: eP } = await sb.from("fund").select("player_id,last_arrears_paid_date").in("player_id", payers.slice(i, i + 40).map(([n]) => id[n]));
+      if (eP) fail("read fund payment dates (run supabase/migration-6.sql first?)", eP);
+      for (const x of fr ?? []) known[x.player_id] = x.last_arrears_paid_date;
+    }
+    let restarted = 0;
+    for (const [n, day] of payers) {
+      const pid = id[n];
+      if (!(pid in known)) continue;                       // no fund row = balance is zero, nothing pending
+      if (known[pid] && known[pid] >= day) continue;       // already recorded
+      const patch = { last_arrears_paid_date: day, updated_at: new Date().toISOString(), ...(backfill ? {} : { warning_level: 0 }) };
+      const u = await sb.from("fund").update(patch).eq("player_id", pid);
+      if (u.error) fail("fund payment date", u.error);
+      restarted++;
+    }
+    console.log(`  ✔ ${restarted} pending player(s) paid toward their balance${backfill ? " (dates recorded, warnings kept)" : ": match-day counter restarted and warning cleared"}`);
+  }
 }
