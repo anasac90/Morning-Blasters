@@ -674,14 +674,14 @@ async function fundPaneInner() {
     fData,
     recordedDates,
   ] = await Promise.all([
-    c.from("fund").select("player_id,balance,as_of,warning_level,last_paid_date"),
+    c.from("fund").select("player_id,balance,as_of,warning_level,last_paid_date,last_arrears_paid_date"),
     c.from("fund_payments")
       .select("id,player_id,amount,previous_balance,new_balance,paid_date,note,created_at,players(name)")
       .order("paid_date", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(25),
     c.from("fund_payments")
-      .select("player_id,paid_date,new_balance,created_at")
+      .select("player_id,paid_date,previous_balance,new_balance,created_at")
       .order("paid_date", { ascending: false })
       .order("created_at", { ascending: false }),
     getChargedDatesByPlayer(c, matchFee),
@@ -713,6 +713,8 @@ async function fundPaneInner() {
     const pid = p.player_id;
     const pDay = toIsoDay(p.paid_date);
     if (!pid || !pDay) continue;
+    // only a payment that REDUCED a pending balance counts (paying just the day's own fee changes nothing)
+    if (!(Number(p.previous_balance) < 0 && Number(p.new_balance) > Number(p.previous_balance))) continue;
     const prev = latestPayByPlayer[pid];
     if (!prev || pDay > prev._day || (pDay === prev._day && String(p.created_at || "") > String(prev.created_at || ""))) {
       latestPayByPlayer[pid] = { ...p, _day: pDay };
@@ -816,7 +818,7 @@ async function fundPaneInner() {
       const lp = latestPayByPlayer[p.id];
       const u = computeUnpaid({
         lastPay: lp ? { day: lp._day, new_balance: lp.new_balance } : null,
-        lastPaidDate: toIsoDay(rowMap[p.id]?.last_paid_date),
+        lastPaidDate: toIsoDay(rowMap[p.id]?.last_arrears_paid_date),
         chargedDates: chargedByPlayer[p.id] ?? [],
         recordedDates: normRecordedDates,
       });
@@ -903,7 +905,7 @@ async function fundPaneInner() {
     </div>
     <div class="card">
       <h3 style="margin-top:0">✏️ Edit Player Balances</h3>
-      <p class="muted">Balance: negative = pending to pay, positive = paid extra. Setting balance ≥ 0 automatically clears warnings.</p>
+      <p class="muted">Balance: negative = pending to pay, positive = paid extra. Any payment toward a pending balance (balance goes up) restarts the match-day counter and clears the warning.</p>
       <div class="rowf"><input type="text" id="ff" placeholder="Search player…"></div>
       <div class="scroll"><table id="ft"></table></div>
     </div>`;
@@ -974,6 +976,7 @@ async function fundPaneInner() {
       const paidAmt = newBal > oldBal ? Number((newBal - oldBal).toFixed(2)) : 0;
       const paidDate = today();
       const cleared = newBal >= 0;
+      const arrearsPaid = paidAmt > 0 && oldBal < 0;   // paid toward a pending balance (partial or full)
 
       const fundPatch = {
         player_id: pid,
@@ -981,7 +984,8 @@ async function fundPaneInner() {
         as_of: paidDate,
         updated_at: new Date().toISOString(),
         ...(paidAmt > 0 ? { last_paid_date: paidDate } : {}),
-        ...(cleared ? { warning_level: 0 } : {}),
+        ...(arrearsPaid ? { last_arrears_paid_date: paidDate } : {}),
+        ...(cleared || arrearsPaid ? { warning_level: 0 } : {}),
       };
 
       const { error: uErr } = await c

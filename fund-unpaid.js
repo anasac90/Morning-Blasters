@@ -56,15 +56,26 @@ export function currentStretchStart(dates, gapDays = 30) {
 /**
  * unpaid match days for a player whose balance is < 0.
  *  lastPay        { day, new_balance } | null   latest fund_payments row
- *  lastPaidDate   fund.last_paid_date (fallback when there is no fund_payments row)
+ *  lastPaidDate   last date he paid toward his pending balance
+ *  owingSince     date the current debt started (from the Excel sync); when present it decides everything
+ *  (without owingSince the older rules below are used: lastPay / lastPaidDate / start of his play stretch)
  *  chargedDates   ascending dates the player was charged
  *  recordedDates  ascending dates of ALL recorded matches
  * Returns { unpaidDays, anchor, reason }.
  */
-export function computeUnpaid({ lastPay, lastPaidDate, chargedDates = [], recordedDates = [] }) {
+export function computeUnpaid({ lastPay, lastPaidDate, owingSince, chargedDates = [], recordedDates = [] }) {
   const countAfter = (d) => recordedDates.filter((x) => x > d).length;
   const countFrom = (d) => recordedDates.filter((x) => x >= d).length;
   const out = (unpaidDays, anchor, reason) => ({ unpaidDays, anchor, reason });
+
+  // Exact dates from the Excel sync: when the CURRENT debt started and when he last paid toward it.
+  const since = iso(owingSince);
+  if (since) {
+    const paid = iso(lastPaidDate);
+    if (paid && paid >= since)                                    // partial payment inside this debt -> every match day after it
+      return out(countAfter(paid), paid, `partial payment on ${paid}, still owing`);
+    return out(Math.max(1, countFrom(since)), since, `owing since ${since}, no payment toward it`);
+  }
 
   const payDay = [lastPay?.day, iso(lastPaidDate)].filter(Boolean).sort().pop() || "";
 

@@ -674,7 +674,7 @@ async function fundPaneInner() {
     fData,
     recordedDates,
   ] = await Promise.all([
-    c.from("fund").select("player_id,balance,as_of,warning_level,last_paid_date,last_arrears_paid_date"),
+    c.from("fund").select("player_id,balance,as_of,warning_level,last_paid_date,last_arrears_paid_date,owing_since"),
     c.from("fund_payments")
       .select("id,player_id,amount,previous_balance,new_balance,paid_date,note,created_at,players(name)")
       .order("paid_date", { ascending: false })
@@ -819,6 +819,7 @@ async function fundPaneInner() {
       const u = computeUnpaid({
         lastPay: lp ? { day: lp._day, new_balance: lp.new_balance } : null,
         lastPaidDate: toIsoDay(rowMap[p.id]?.last_arrears_paid_date),
+        owingSince: toIsoDay(rowMap[p.id]?.owing_since),
         chargedDates: chargedByPlayer[p.id] ?? [],
         recordedDates: normRecordedDates,
       });
@@ -854,6 +855,7 @@ async function fundPaneInner() {
           <div style="font-size:.76rem" class="..." title="${esc(p.unpaidWhy)}">
             ${p.unpaidDays} match day${p.unpaidDays === 1 ? "" : "s"} unpaid${p.overdue ? " · 7+ days overdue" : ""}
           </div>
+          <div class="muted" style="font-size:.7rem">${esc(p.unpaidWhy)}</div>
         </div>
         ${p.overdue
           ? `<select data-warn="${p.id}" aria-label="Warning level for ${esc(p.name)}">${warnOpts(p.warning_level)}</select>`
@@ -986,6 +988,7 @@ async function fundPaneInner() {
         ...(paidAmt > 0 ? { last_paid_date: paidDate } : {}),
         ...(arrearsPaid ? { last_arrears_paid_date: paidDate } : {}),
         ...(cleared || arrearsPaid ? { warning_level: 0 } : {}),
+        ...(cleared ? { owing_since: null, last_arrears_paid_date: null } : {}),
       };
 
       const { error: uErr } = await c

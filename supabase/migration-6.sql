@@ -1,10 +1,10 @@
--- Run ONCE in Supabase -> SQL Editor (safe to run again). Run it BEFORE using the new sync.mjs / patched admin.js.
+-- Run in Supabase -> SQL Editor (safe to run again - run it again if you ran an earlier version). Run it BEFORE using the new sync.mjs / patched admin.js.
 -- Adds what the Fund warnings need. Columns/tables that already exist are left alone.
 
 alter table fund add column if not exists warning_level smallint not null default 0;     -- 0 = none, 1..3 = Warning-1..3
 alter table fund add column if not exists last_paid_date date;                            -- last date any payment was recorded
 alter table fund add column if not exists last_arrears_paid_date date;                    -- last date a PENDING player paid toward what he owed
-                                                                                          -- (restarts the 7 match-day counter)
+alter table fund add column if not exists owing_since date;                               -- date his CURRENT debt started (7 match-day counter starts here)
 create table if not exists fund_payments (
   id uuid primary key default gen_random_uuid(),
   player_id uuid not null references players(id) on delete cascade,
