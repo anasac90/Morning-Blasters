@@ -615,14 +615,22 @@ function matchCardHtml(d) {
   const momHtml = moms.length
     ? `<div class="mc-mom"><span>★ MOM:</span> ${moms.map((p) => `<b>${esc(nickOf(p))}</b>`).join(" · ")}</div>`
     : `<div class="mc-mom muted">No MOM recorded</div>`;
-  const showPen = Boolean(d.hasShootout && d.blue === d.red);
+
+  const showPen = Boolean(d.hasShootout && d.blue === d.red && d.bluePen != null && d.redPen != null);
+  const penHtml = showPen
+    ? `<div class="mc-pen" style="text-align:center;margin-top:6px;font-size:.82rem;font-weight:700;opacity:.9">
+        Penalty Shootout: <span class="blue">Blue ${d.bluePen}</span> – <span class="red">Red ${d.redPen}</span>
+      </div>`
+    : "";
+
   return `<article class="card match-card" data-match="${d.date}" role="button" tabindex="0">
     <div class="mc-top"><span class="mc-date">${dayName(d.date)}</span><span class="mc-hint">View lineup ↗</span></div>
     <div class="mc-score">
-      <div class="mc-team mc-blue"><span>BLUE</span><b>${esc(formatTeamScore(d.blue, d.bluePen, showPen))}</b></div>
+      <div class="mc-team mc-blue"><span>BLUE</span><b>${d.blue}</b></div>
       <div class="mc-vs">${showPen ? "FT · PEN" : "FT"}</div>
-      <div class="mc-team mc-red"><b>${esc(formatTeamScore(d.red, d.redPen, showPen))}</b><span>RED</span></div>
+      <div class="mc-team mc-red"><b>${d.red}</b><span>RED</span></div>
     </div>
+    ${penHtml}
     ${momHtml}
   </article>`;
 }

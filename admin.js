@@ -139,6 +139,17 @@ const parsePen = (val) => {
   return Number.isFinite(num) && num >= 0 ? Math.floor(num) : null;
 };
 
+function syncPenVisibility() {
+  const wrap = $("#pen-wrap");
+  if (!wrap) return;
+  const isTie = (+$("#bs").value || 0) === (+$("#rs").value || 0);
+  wrap.style.display = isTie ? "inline-flex" : "none";
+  if (!isTie) {
+    $("#bp").value = "";
+    $("#rp").value = "";
+  }
+}
+
 function matchPane() {
   $("#pane").innerHTML = `<div class="card"><div class="rowf">
       <input type="date" id="dt" value="${today()}"><button class="btn alt" id="ld">Load this date</button>
@@ -159,18 +170,6 @@ function matchPane() {
       <p class="muted">Time: FT = 45+ min · HT = 15+ min · Short = played less than 15 min (e.g. injury) – shown in the lineup but not counted as played and not charged. Goalkeepers play free. A player can be added to both teams (e.g. switching sides after an injury); he pays at most the FT fee. Positions you set are remembered for next time. When FT scores are tied, enter penalty shootout scores if decided on pens.</p>
       <div class="rowf"><button class="btn" id="save">Save match</button><button class="btn alt" id="prev">Preview lineup</button><button class="btn alt" id="shr">Share lineup (WhatsApp)</button></div><div id="msg" class="muted"></div>
       <div id="cv"></div></div>`;
-
-  const syncPenVisibility = () => {
-    const wrap = $("#pen-wrap");
-    if (!wrap) return;
-    const isTie = (+$("#bs").value || 0) === (+$("#rs").value || 0);
-    wrap.style.display = isTie ? "inline-flex" : "none";
-    if (!isTie) {
-      $("#bp").value = "";
-      $("#rp").value = "";
-    }
-  };
-
   sel = []; drawTable(); syncPenVisibility();
   $("#bs").oninput = syncPenVisibility;
   $("#rs").oninput = syncPenVisibility;
@@ -217,7 +216,7 @@ function cropPhoto(file) {
       const cv = dlg.querySelector("#crop-cv");
       const ctx = cv.getContext("2d");
       const zoomEl = dlg.querySelector("#crop-zoom");
-      const S = 300, R = 130; // preview size & reference circle radius
+      const S = 300, R = 130;
       const baseScale = Math.max((R * 2) / img.width, (R * 2) / img.height);
 
       let zoom = 1, ox = 0, oy = 0, dragging = false, sx = 0, sy = 0;
@@ -237,7 +236,6 @@ function cropPhoto(file) {
         ctx.clearRect(0, 0, S, S);
         ctx.drawImage(img, (S - w) / 2 + ox, (S - h) / 2 + oy, w, h);
 
-        // Dark mask outside reference circle
         ctx.save();
         ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
         ctx.beginPath();
@@ -245,7 +243,6 @@ function cropPhoto(file) {
         ctx.arc(S / 2, S / 2, R, 0, Math.PI * 2, true);
         ctx.fill();
 
-        // Reference circle border
         ctx.beginPath();
         ctx.arc(S / 2, S / 2, R, 0, Math.PI * 2);
         ctx.strokeStyle = "#ffffff";
@@ -276,7 +273,6 @@ function cropPhoto(file) {
       dlg.oncancel = (e) => { e.preventDefault(); close(null); };
 
       dlg.querySelector("#crop-ok").onclick = () => {
-        // Export crisp 400x400 square centered on the reference circle
         const OUT = 400;
         const out = document.createElement("canvas");
         out.width = OUT; out.height = OUT;
@@ -391,9 +387,21 @@ function summary() {
 
 async function loadDay() {
   const date = $("#dt").value;
-  const { data } = await c.from("matches").select("id,blue_score,red_score,match_players(player_id,team,time,mom,position,is_sub)").eq("date", date).maybeSingle();
-  sel = []; if (!data) { $("#bs").value = 0; $("#rs").value = 0; say("No match on this date yet – add the players."); return drawTable(); }
-  $("#bs").value = data.blue_score; $("#rs").value = data.red_score;
+  const { data } = await c.from("matches").select("id,blue_score,red_score,blue_pen,red_pen,match_players(player_id,team,time,mom,position,is_sub)").eq("date", date).maybeSingle();
+  sel = [];
+  if (!data) {
+    $("#bs").value = 0; $("#rs").value = 0;
+    if ($("#bp")) $("#bp").value = "";
+    if ($("#rp")) $("#rp").value = "";
+    syncPenVisibility();
+    say("No match on this date yet – add the players.");
+    return drawTable();
+  }
+  $("#bs").value = data.blue_score;
+  $("#rs").value = data.red_score;
+  if ($("#bp")) $("#bp").value = data.blue_pen ?? "";
+  if ($("#rp")) $("#rp").value = data.red_pen ?? "";
+  syncPenVisibility();
   sel = data.match_players.map((r) => ({
     uid: ++uid,
     id: r.player_id,
@@ -420,10 +428,20 @@ async function save() {
   if (!date || !rows.length) return say("Pick a date and add at least one player.");
   const problem = check(rows); if (problem) return say("⚠ " + problem);
 
+  const blueScore = +$("#bs").value;
+  const redScore = +$("#rs").value;
+  const isTie = blueScore === redScore;
+  const bluePen = isTie ? parsePen($("#bp")?.value) : null;
+  const redPen = isTie ? parsePen($("#rp")?.value) : null;
+
   const { data: latestMatch } = await c.from("matches").select("date").order("date", { ascending: false }).limit(1).maybeSingle();
   const isLatest = !latestMatch?.date || date >= latestMatch.date;
 
-  const { data: m, error } = await c.from("matches").upsert({ date, blue_score: +$("#bs").value, red_score: +$("#rs").value }, { onConflict: "date" }).select().single();
+  const { data: m, error } = await c
+    .from("matches")
+    .upsert({ date, blue_score: blueScore, red_score: redScore, blue_pen: bluePen, red_pen: redPen }, { onConflict: "date" })
+    .select()
+    .single();
   if (error) return say(error.message);
   const del = await c.from("match_players").delete().eq("match_id", m.id); if (del.error) return say(del.error.message);
   const ins = await c.from("match_players").insert(rows.map((s) => ({
@@ -433,12 +451,11 @@ async function save() {
     time: s.time,
     position: s.pos || null,
     is_sub: s.sub,
-    is_gk: s.pos === "GK" && !/GK\s*\+\s*HT/i.test(s.time),
+    is_gk: (s.pos === "GK" || /\(GK\)/i.test(s.time)) && !/GK\s*\+\s*HT/i.test(s.time),
     mom: s.mom,
   })));
   if (ins.error) return say(ins.error.message.includes("time_check") ? "Run supabase/migration-3.sql in Supabase first (needed for 'Short' play)." : ins.error.message.includes("duplicate key") ? "Run supabase/migration-4.sql in Supabase first (needed to put one player in both teams)." : ins.error.message);
 
-  // Only update default player positions when saving the latest match date
   if (isLatest) {
     const posUpdates = rows.filter((s) => s.pos && s.pos !== pById(s.id)?.position);
     await Promise.all(posUpdates.map((s) => c.from("players").update({ position: s.pos }).eq("id", s.id)));
@@ -449,9 +466,36 @@ async function save() {
 
 function dayObj() {
   const rows = sel; if (!rows.length) { say("Add players first."); return null; }
+  const blue = +$("#bs").value, red = +$("#rs").value;
+  const isTie = blue === red;
+  const bluePen = isTie ? parsePen($("#bp")?.value) : null;
+  const redPen = isTie ? parsePen($("#rp")?.value) : null;
+  const hasShootout = isTie && bluePen != null && redPen != null && bluePen !== redPen;
+  const blueWon = blue !== red ? blue > red : hasShootout && bluePen > redPen;
+  const isDraw = isTie && !hasShootout;
+
   return {
-    date: $("#dt").value, blue: +$("#bs").value, red: +$("#rs").value,
-    players: rows.map((s) => { const p = pById(s.id); return { name: p.name, nick: nm(p), photo: p.photo_url, team: s.team, time: s.time, position: s.pos, sub: s.sub, gk: s.pos === "GK", mom: s.mom }; })
+    date: $("#dt").value,
+    blue,
+    red,
+    bluePen,
+    redPen,
+    hasShootout,
+    players: rows.map((s) => {
+      const p = pById(s.id);
+      return {
+        name: p.name,
+        nick: nm(p),
+        photo: p.photo_url,
+        team: s.team,
+        time: s.time,
+        position: s.pos,
+        sub: s.sub,
+        gk: s.pos === "GK" || /\(GK\)/i.test(s.time),
+        mom: s.mom,
+        result: isDraw ? "TIE" : (s.team === "blue") === blueWon ? "WON" : "LOS",
+      };
+    }),
   };
 }
 async function preview() {
@@ -461,7 +505,6 @@ async function preview() {
   $("#cv").replaceChildren(cv, note);
 }
 
-// Count recorded match dates (each recorded date = 1 day)
 const getRecordedMatchDates = () => fetchRecordedMatchDates(c);
 
 const warnSort = (a, b) =>
@@ -732,13 +775,11 @@ async function fundPaneInner() {
 
   const normRecordedDates = [...new Set((recordedDates ?? []).map(toIsoDay).filter(Boolean))].sort();
 
-  // Latest payment record per player (newest paid_date, then newest created_at)
   const latestPayByPlayer = {};
   for (const p of allPayRows ?? []) {
     const pid = p.player_id;
     const pDay = toIsoDay(p.paid_date);
     if (!pid || !pDay) continue;
-    // only a payment that REDUCED a pending balance counts (paying just the day's own fee changes nothing)
     if (!(Number(p.previous_balance) < 0 && Number(p.new_balance) > Number(p.previous_balance))) continue;
     const prev = latestPayByPlayer[pid];
     if (!prev || pDay > prev._day || (pDay === prev._day && String(p.created_at || "") > String(prev.created_at || ""))) {
@@ -746,21 +787,10 @@ async function fundPaneInner() {
     }
   }
 
-  // All unique match dates each player played
-  // const playedDatesByPlayer = {};
-  // for (const mr of playerMatches ?? []) {
-  //   const pid = mr.player_id;
-  //   const rawMatch = Array.isArray(mr.matches) ? mr.matches[0] : mr.matches;
-  //   const mDay = toIsoDay(rawMatch?.date);
-  //   if (!pid || !mDay) continue;
-  //   (playedDatesByPlayer[pid] ??= new Set()).add(mDay);
-  // }
-
   const rs = (v) => (v < 0 ? "−₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
   const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
   const dayFmt = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
-  // 1. Committee Fund Details (mirrors User view with date selector)
   const daily = fData?.daily ?? [];
   if (!admFundDate || !daily.some((d) => d.date === admFundDate)) {
     admFundDate = daily[0]?.date ?? "";
@@ -825,18 +855,6 @@ async function fundPaneInner() {
       </section>`;
   }
 
-  // 2. Pending players with unpaid match-days count + Warning selector
-  // const getCurrentStretchStart = (list) => {
-  //   if (!list.length) return "";
-  //   let start = list[0];
-  //   for (let i = 1; i < list.length; i++) {
-  //     const prevMs = Date.parse(list[i - 1] + "T00:00:00Z");
-  //     const curMs = Date.parse(list[i] + "T00:00:00Z");
-  //     if ((curMs - prevMs) / 86400000 > 30) start = list[i];
-  //   }
-  //   return start;
-  // };
-
   const pendingList = players
     .filter((p) => (bal[p.id] ?? 0) < 0)
     .map((p) => {
@@ -848,7 +866,7 @@ async function fundPaneInner() {
         chargedDates: chargedByPlayer[p.id] ?? [],
         recordedDates: normRecordedDates,
       });
-      const overdue = u.unpaidDays >= 7;
+      const overdue = u.unpaidDays > 7;
       return {
         ...p, balance: bal[p.id], warning_level: overdue ? (warnMap[p.id] ?? 0) : 0,
         unpaidDays: u.unpaidDays, unpaidWhy: u.reason, overdue
@@ -877,14 +895,14 @@ async function fundPaneInner() {
         ${p.photo_url ? `<img class="av" src="${esc(p.photo_url)}">` : `<span class="av">${esc(p.name[0])}</span>`}
         <div style="flex:1;min-width:0">
           <div style="font-weight:600">${esc(p.name)}</div>
-          <div style="font-size:.76rem" class="..." title="${esc(p.unpaidWhy)}">
-            ${p.unpaidDays} match day${p.unpaidDays === 1 ? "" : "s"} unpaid${p.overdue ? " · 7+ days overdue" : ""}
+          <div style="font-size:.76rem" class="${p.overdue ? "red" : "muted"}" title="${esc(p.unpaidWhy)}">
+            ${p.unpaidDays} match day${p.unpaidDays === 1 ? "" : "s"} unpaid${p.overdue ? " · &gt;7 days overdue" : ""}
           </div>
           <div class="muted" style="font-size:.7rem">${esc(p.unpaidWhy)}</div>
         </div>
         ${p.overdue
           ? `<select data-warn="${p.id}" aria-label="Warning level for ${esc(p.name)}">${warnOpts(p.warning_level)}</select>`
-          : `<span class="muted" style="font-size:.75rem">&lt; 7 days</span>`
+          : `<span class="muted" style="font-size:.75rem">&le; 7 days</span>`
         }
         <span class="val red" style="min-width:64px;text-align:right">${absRs(p.balance)}</span>
       </div>`;
@@ -1003,7 +1021,7 @@ async function fundPaneInner() {
       const paidAmt = newBal > oldBal ? Number((newBal - oldBal).toFixed(2)) : 0;
       const paidDate = today();
       const cleared = newBal >= 0;
-      const arrearsPaid = paidAmt > 0 && oldBal < 0;   // paid toward a pending balance (partial or full)
+      const arrearsPaid = paidAmt > 0 && oldBal < 0;
 
       const fundPatch = {
         player_id: pid,
@@ -1040,7 +1058,6 @@ async function fundPaneInner() {
   drawEditTable();
 }
 
-
 /* ---------- Import old Excel data (data/*.json) ---------- */
 function importPane() {
   $("#pane").innerHTML = `<div class="card"><p>Imports every month listed in <code>data/months.json</code> (the converted Excel files) into the database. Safe to run again – matches are updated, not duplicated.</p>
@@ -1074,8 +1091,6 @@ async function runImport() {
 }
 
 // Gallery upload section
-
-// Resize & compress image in browser (~1280px max, ~200 KB JPEG) before uploading
 function compressImage(file, maxW = 1280, quality = 0.8) {
   return new Promise((resolve, reject) => {
     const img = new Image();

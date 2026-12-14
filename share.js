@@ -1,8 +1,14 @@
 // Image generation (lineup + player card) with <canvas>, and WhatsApp-friendly sharing.
 
 export function splitTeams(day) {
-  // Live data has p.team; old Excel data only has WON/LOS, so use the higher score.
-  const blueWon = day.blue >= day.red;
+  const hasShootout =
+    day.blue === day.red &&
+    day.bluePen != null &&
+    day.redPen != null &&
+    Number(day.bluePen) !== Number(day.redPen);
+  const blueWon = day.blue !== day.red
+    ? day.blue > day.red
+    : hasShootout && Number(day.bluePen) > Number(day.redPen);
   const isBlue = (p) => p.team ? p.team === "blue" : (p.result === "WON") === blueWon;
   return { blue: day.players.filter(isBlue), red: day.players.filter((p) => !isBlue(p)) };
 }
@@ -126,6 +132,7 @@ function drawPitch(g, y0, y1, MID, logo) {
 }
 
 export async function drawLineup(day) {
+  const hasPen = day.blue === day.red && day.bluePen != null && day.redPen != null;
   const { blue, red } = splitTeams(day);
   const A = { red: assign(red), blue: assign(blue) };
   const mom = day.players.filter((p) => p.mom).slice(0, 2);
@@ -205,6 +212,12 @@ export async function drawLineup(day) {
   const minCenterY = PY + (hRedSub ? hRedSub + 20 : 0);
   const maxCenterY = PY + PH - (hBlueSub ? hBlueSub + 20 : 0) - hCenter;
   const yScore = Math.max(minCenterY, Math.min(maxCenterY, MID - hCenter / 2));
+  if (hasPen) {
+    g.textAlign = "center";
+    g.fillStyle = "#ffd000";
+    g.font = "800 20px system-ui, Arial";
+    g.fillText(`PENALTIES: RED ${day.redPen} - ${day.bluePen} BLUE`, CX + CW / 2, yScore + hScore - 10);
+  }
   const yMom = yScore + hScore + centerGap;
 
   // 1. Red substitutes (top)
