@@ -203,7 +203,7 @@ export async function drawLineup(day) {
 
   const hRedSub = subHeight(A.red.subs);
   const hBlueSub = subHeight(A.blue.subs);
-  const hScore = 252;
+  const hScore = hasPen ? 276 : 252;
   const hMom = mom.length ? 218 : 0;
   const centerGap = hMom ? 24 : 0;
   const hCenter = hScore + centerGap + hMom;
@@ -212,27 +212,71 @@ export async function drawLineup(day) {
   const minCenterY = PY + (hRedSub ? hRedSub + 20 : 0);
   const maxCenterY = PY + PH - (hBlueSub ? hBlueSub + 20 : 0) - hCenter;
   const yScore = Math.max(minCenterY, Math.min(maxCenterY, MID - hCenter / 2));
-  if (hasPen) {
-    g.textAlign = "center";
-    g.fillStyle = "#ffd000";
-    g.font = "800 20px system-ui, Arial";
-    g.fillText(`PENALTIES: RED ${day.redPen} - ${day.bluePen} BLUE`, CX + CW / 2, yScore + hScore - 10);
-  }
   const yMom = yScore + hScore + centerGap;
 
   // 1. Red substitutes (top)
   drawSubCard("red", PY, hRedSub);
 
-  // 2. Score (centre-top) – red on top, blue below
+  // 2. Score (centre-top) – red on top, blue below; penalty score beside regular score in brackets
   card(yScore, hScore);
-  headline("FULL TIME", yScore, ORANGE);
-  [["red", day.red], ["blue", day.blue]].forEach(([team, goals], i) => {
-    const t = TEAM[team], yy = yScore + 52 + i * 96, gr = g.createLinearGradient(CX + 14, 0, CX + CW - 14, 0);
-    gr.addColorStop(0, t.main); gr.addColorStop(1, t.dark);
-    g.fillStyle = gr; roundRect(g, CX + 14, yy, CW - 28, 86, 16); g.fill();
-    g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "800 32px system-ui, Arial"; g.fillText(t.name, CX + 34, yy + 55);
-    g.textAlign = "right"; g.font = "900 70px system-ui, Arial"; g.fillText(String(goals), CX + CW - 34, yy + 66);
+  headline(hasPen ? "FULL TIME · PENALTIES" : "FULL TIME", yScore, ORANGE);
+  [
+    ["red", day.red, day.redPen],
+    ["blue", day.blue, day.bluePen],
+  ].forEach(([team, goals, pen], i) => {
+    const t = TEAM[team];
+    const yy = yScore + 52 + i * 96;
+    const boxX = CX + 14;
+    const boxW = CW - 28;
+    const rightEdge = boxX + boxW - 22;
+
+    const gr = g.createLinearGradient(boxX, 0, boxX + boxW, 0);
+    gr.addColorStop(0, t.main);
+    gr.addColorStop(1, t.dark);
+    g.fillStyle = gr;
+    roundRect(g, boxX, yy, boxW, 86, 16);
+    g.fill();
+
+    // Team label on left
+    g.fillStyle = "#fff";
+    g.textAlign = "left";
+    g.font = "800 30px system-ui, Arial";
+    g.fillText(t.name, boxX + 24, yy + 54);
+
+    // Score on right: regular score large + optional "(pen)" smaller right beside it
+    const goalText = String(goals);
+    g.font = "900 66px system-ui, Arial";
+    const goalW = g.measureText(goalText).width;
+
+    if (hasPen && pen != null) {
+      const penText = ` (${pen})`;
+      g.font = "800 34px system-ui, Arial";
+      const penW = g.measureText(penText).width;
+      const totalScoreW = goalW + penW;
+      const goalStartX = rightEdge - totalScoreW;
+
+      g.textAlign = "left";
+      g.fillStyle = "#fff";
+      g.font = "900 66px system-ui, Arial";
+      g.fillText(goalText, goalStartX, yy + 65);
+
+      g.fillStyle = "#ffd000";
+      g.font = "800 34px system-ui, Arial";
+      g.fillText(penText, goalStartX + goalW, yy + 62);
+    } else {
+      g.textAlign = "right";
+      g.fillStyle = "#fff";
+      g.font = "900 66px system-ui, Arial";
+      g.fillText(goalText, rightEdge, yy + 65);
+    }
   });
+
+  if (hasPen) {
+    g.textAlign = "center";
+    g.fillStyle = "#ffd000";
+    g.font = "700 17px system-ui, Arial";
+    g.fillText("( ) = Penalty Shootout", CX + CW / 2, yScore + hScore - 8);
+  }
 
   // 3. Man of the Match (centre-bottom)
   if (hMom) {
