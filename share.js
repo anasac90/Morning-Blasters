@@ -217,7 +217,7 @@ export async function drawLineup(day) {
   // 1. Red substitutes (top)
   drawSubCard("red", PY, hRedSub);
 
-  // 2. Score (centre-top) – red on top, blue below; aligned regular score + white "(pen)" beside it
+  // 2. Score (centre-top) – red on top, blue below; symmetric right margin matching left inset
   card(yScore, hScore);
   headline(hasPen ? "FULL TIME · PENALTIES" : "FULL TIME", yScore, ORANGE);
   [
@@ -228,7 +228,8 @@ export async function drawLineup(day) {
     const yy = yScore + 52 + i * 96;
     const boxX = CX + 14;
     const boxW = CW - 28;
-    const scoreX = boxX + boxW - 122; // fixed anchor so Red "0" and Blue "0" align vertically
+    const sidePad = 24;
+    const rightEdge = boxX + boxW - sidePad;
 
     const gr = g.createLinearGradient(boxX, 0, boxX + boxW, 0);
     gr.addColorStop(0, t.main);
@@ -237,25 +238,34 @@ export async function drawLineup(day) {
     roundRect(g, boxX, yy, boxW, 86, 16);
     g.fill();
 
-    // Team label on left
+    // Team label on left (24px inset)
     g.fillStyle = "#fff";
     g.textAlign = "left";
     g.font = "800 30px system-ui, Arial";
-    g.fillText(t.name, boxX + 24, yy + 54);
+    g.fillText(t.name, boxX + sidePad, yy + 54);
 
-    // Regular score aligned on a fixed column
+    // Score on right (24px right margin, aligned vertically across rows)
     const goalText = String(goals);
     g.fillStyle = "#fff";
-    g.textAlign = "right";
-    g.font = "900 66px system-ui, Arial";
-    g.fillText(goalText, scoreX, yy + 65);
 
-    // Penalty score right beside regular score in smaller white text
     if (hasPen && pen != null) {
-      g.fillStyle = "#fff";
-      g.textAlign = "left";
+      const penText = `(${pen})`;
+      const gap = 10;
+
       g.font = "800 32px system-ui, Arial";
-      g.fillText(`(${pen})`, scoreX + 10, yy + 62);
+      const penW = g.measureText(penText).width;
+      const penX = rightEdge - penW;
+
+      g.textAlign = "left";
+      g.fillText(penText, penX, yy + 62);
+
+      g.textAlign = "right";
+      g.font = "900 66px system-ui, Arial";
+      g.fillText(goalText, penX - gap, yy + 65);
+    } else {
+      g.textAlign = "right";
+      g.font = "900 66px system-ui, Arial";
+      g.fillText(goalText, rightEdge, yy + 65);
     }
   });
 
