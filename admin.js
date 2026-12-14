@@ -133,11 +133,22 @@ const inTeam = (id, team) => sel.some((r) => r.id === id && r.team === team);
 const say = (t) => ($("#msg").textContent = t);
 const byName = (a, b) => a.name.localeCompare(b.name);
 
+const parsePen = (val) => {
+  if (val === "" || val == null) return null;
+  const num = Number(val);
+  return Number.isFinite(num) && num >= 0 ? Math.floor(num) : null;
+};
+
 function matchPane() {
   $("#pane").innerHTML = `<div class="card"><div class="rowf">
       <input type="date" id="dt" value="${today()}"><button class="btn alt" id="ld">Load this date</button>
       <label class="blue">Blue <input type="number" id="bs" min="0" value="0" style="width:70px"></label>
-      <label class="red">Red <input type="number" id="rs" min="0" value="0" style="width:70px"></label></div>
+      <label class="red">Red <input type="number" id="rs" min="0" value="0" style="width:70px"></label>
+      <span id="pen-wrap" class="muted" style="display:none;align-items:center;gap:6px">
+        <span>Pens:</span>
+        <label class="blue">B <input type="number" id="bp" min="0" placeholder="0" style="width:62px"></label>
+        <label class="red">R <input type="number" id="rp" min="0" placeholder="0" style="width:62px"></label>
+      </span></div>
       <div id="addbox"><div class="rowf"><b>Add player:</b>
         <select id="addt"><option value="blue">to Blue</option><option value="red">to Red</option></select>
         <input type="text" id="addp" placeholder="Search or pick a player…" autocomplete="off" style="min-width:220px">
@@ -145,10 +156,24 @@ function matchPane() {
         <div id="res" class="card" style="display:none;max-height:260px;overflow:auto;padding:6px"></div></div>
       <div class="scroll"><table id="pt"></table></div>
       <div id="sum" style="margin:10px 0"></div>
-      <p class="muted">Time: FT = 45+ min · HT = 15+ min · Short = played less than 15 min (e.g. injury) – shown in the lineup but not counted as played and not charged. Goalkeepers play free. A player can be added to both teams (e.g. switching sides after an injury); he pays at most the FT fee. Positions you set are remembered for next time.</p>
+      <p class="muted">Time: FT = 45+ min · HT = 15+ min · Short = played less than 15 min (e.g. injury) – shown in the lineup but not counted as played and not charged. Goalkeepers play free. A player can be added to both teams (e.g. switching sides after an injury); he pays at most the FT fee. Positions you set are remembered for next time. When FT scores are tied, enter penalty shootout scores if decided on pens.</p>
       <div class="rowf"><button class="btn" id="save">Save match</button><button class="btn alt" id="prev">Preview lineup</button><button class="btn alt" id="shr">Share lineup (WhatsApp)</button></div><div id="msg" class="muted"></div>
       <div id="cv"></div></div>`;
-  sel = []; drawTable();
+
+  const syncPenVisibility = () => {
+    const wrap = $("#pen-wrap");
+    if (!wrap) return;
+    const isTie = (+$("#bs").value || 0) === (+$("#rs").value || 0);
+    wrap.style.display = isTie ? "inline-flex" : "none";
+    if (!isTie) {
+      $("#bp").value = "";
+      $("#rp").value = "";
+    }
+  };
+
+  sel = []; drawTable(); syncPenVisibility();
+  $("#bs").oninput = syncPenVisibility;
+  $("#rs").oninput = syncPenVisibility;
   $("#ld").onclick = loadDay; $("#dt").onchange = loadDay; $("#save").onclick = save;
   loadDay();
   $("#addp").onfocus = renderRes; $("#addp").oninput = renderRes; $("#addt").onchange = renderRes;

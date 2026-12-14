@@ -11,13 +11,41 @@ export async function sb() {
 }
 
 const toDay = (m) => {
-  const draw = m.blue_score === m.red_score;
+  const bluePen = m.blue_pen ?? m.bluePen ?? null;
+  const redPen = m.red_pen ?? m.redPen ?? null;
+  const isRegularTie = m.blue_score === m.red_score;
+  const hasShootout =
+    isRegularTie &&
+    bluePen != null &&
+    redPen != null &&
+    Number(bluePen) !== Number(redPen);
+
+  const blueWon = m.blue_score !== m.red_score
+    ? m.blue_score > m.red_score
+    : hasShootout && Number(bluePen) > Number(redPen);
+
+  const isDraw = isRegularTie && !hasShootout;
+
   return {
-    id: m.id, date: m.date, blue: m.blue_score, red: m.red_score,
+    id: m.id,
+    date: m.date,
+    blue: m.blue_score,
+    red: m.red_score,
+    bluePen: bluePen != null ? Number(bluePen) : null,
+    redPen: redPen != null ? Number(redPen) : null,
+    hasShootout,
     players: m.match_players.map((r) => ({
-      name: r.players.name, nick: r.players.nickname || r.players.name, playerId: r.player_id, photo: r.players.photo_url,
-      team: r.team, time: r.time, gk: r.is_gk || r.position === "GK", position: r.position, sub: r.is_sub, mom: r.mom,
-      result: draw ? "TIE" : (r.team === "blue") === (m.blue_score > m.red_score) ? "WON" : "LOS",
+      name: r.players.name,
+      nick: r.players.nickname || r.players.name,
+      playerId: r.player_id,
+      photo: r.players.photo_url,
+      team: r.team,
+      time: r.time,
+      gk: r.is_gk || r.position === "GK",
+      position: r.position,
+      sub: r.is_sub,
+      mom: r.mom,
+      result: isDraw ? "TIE" : (r.team === "blue") === blueWon ? "WON" : "LOS",
     })),
   };
 };
@@ -30,15 +58,13 @@ export async function getMonths() {
   return [...new Set(data.map((r) => r.date.slice(0, 7)))];
 }
 
-
-
 export async function getMonth(m) {
   if (!live) return (await fetch(`data/${m}.json`)).json();
   const c = await sb();
   const [y, mo] = m.split("-").map(Number);
   const next = mo === 12 ? `${y + 1}-01-01` : `${y}-${String(mo + 1).padStart(2, "0")}-01`;
   const { data, error } = await c.from("matches")
-    .select("id,date,blue_score,red_score,match_players(player_id,team,time,is_gk,mom,position,is_sub,players(name,nickname,photo_url))")
+    .select("id,date,blue_score,red_score,blue_pen,red_pen,match_players(player_id,team,time,is_gk,mom,position,is_sub,players(name,nickname,photo_url))")
     .gte("date", `${m}-01`).lt("date", next).order("date");
   if (error) throw error;
   return { month: m, days: data.map(toDay) };
@@ -54,7 +80,6 @@ export async function getFund() {
   ]);
   if (error) throw error;
   if (e2) throw e2;
-
 
   const dates = (daily ?? []).map((r) => r.date);
   const countsByDate = {};
@@ -103,9 +128,10 @@ export async function getFund() {
 }
 
 export async function getFundHistory() {
+  const client = await sb();
   const [{ data: payments, error: pErr }, { data: matchRows, error: mErr }] = await Promise.all([
-    c.from("fund_payments").select("player_id,amount,paid_date"),
-    c.from("match_players").select("player_id,time,is_gk,position,matches(date)"),
+    client.from("fund_payments").select("player_id,amount,paid_date"),
+    client.from("match_players").select("player_id,time,is_gk,position,matches(date)"),
   ]);
   if (pErr) throw pErr;
   if (mErr) throw mErr;

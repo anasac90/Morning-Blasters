@@ -607,17 +607,21 @@ async function drawLeadersCollage() {
   return cv;
 }
 
+const formatTeamScore = (score, pen, showPen) =>
+  showPen && pen != null ? `${score} (${pen})` : `${score}`;
+
 function matchCardHtml(d) {
   const moms = d.players.filter((p) => p.mom);
   const momHtml = moms.length
     ? `<div class="mc-mom"><span>★ MOM:</span> ${moms.map((p) => `<b>${esc(nickOf(p))}</b>`).join(" · ")}</div>`
     : `<div class="mc-mom muted">No MOM recorded</div>`;
+  const showPen = Boolean(d.hasShootout && d.blue === d.red);
   return `<article class="card match-card" data-match="${d.date}" role="button" tabindex="0">
     <div class="mc-top"><span class="mc-date">${dayName(d.date)}</span><span class="mc-hint">View lineup ↗</span></div>
     <div class="mc-score">
-      <div class="mc-team mc-blue"><span>BLUE</span><b>${d.blue}</b></div>
-      <div class="mc-vs">FT</div>
-      <div class="mc-team mc-red"><b>${d.red}</b><span>RED</span></div>
+      <div class="mc-team mc-blue"><span>BLUE</span><b>${esc(formatTeamScore(d.blue, d.bluePen, showPen))}</b></div>
+      <div class="mc-vs">${showPen ? "FT · PEN" : "FT"}</div>
+      <div class="mc-team mc-red"><b>${esc(formatTeamScore(d.red, d.redPen, showPen))}</b><span>RED</span></div>
     </div>
     ${momHtml}
   </article>`;
@@ -628,7 +632,10 @@ function matches() {
   for (const d of data.days) {
     if (d.blue > d.red) blueWins++;
     else if (d.red > d.blue) redWins++;
-    else draws++;
+    else if (d.hasShootout && d.bluePen != null && d.redPen != null && d.bluePen !== d.redPen) {
+      if (d.bluePen > d.redPen) blueWins++;
+      else redWins++;
+    } else draws++;
   }
   const total = data.days.length || 1;
   const bluePct = Math.round((blueWins / total) * 100);
