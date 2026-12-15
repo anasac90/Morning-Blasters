@@ -661,7 +661,8 @@ function matches() {
         <div class="h2h-fill-b" style="width:${bluePct}%"></div>
         <div class="h2h-fill-r" style="width:${redPct}%"></div>
       </div>
-    </div>`;
+    </div>
+    <br/>`;
 
   const allDays = [...data.days].reverse();
   const visible = allDays.slice(0, matchLimit);
