@@ -1,6 +1,6 @@
-import { live, sb, getFund } from "./api.js?9";
-import { drawLineup, shareCanvas } from "./share.js?v=9";
-import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=9";
+import { live, sb, getFund } from "./api.js?10";
+import { drawLineup, drawFundImage, shareCanvas } from "./share.js?v=10";
+import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=10";
 import { fetchRecordedMatchDates, getChargedDatesByPlayer, computeUnpaid } from "./fund-unpaid.js?v=9";
 
 const app = document.getElementById("app");
@@ -975,10 +975,15 @@ async function fundPaneInner() {
     pendingList,
     extraList,
     asOf: fData?.asOf ?? cur?.date ?? today(),
+    ftFee: FEES.FT,
+    htFee: FEES.HT,
+    groundFee: GROUND_FEE,
   };
+
 
   document.querySelectorAll("[data-adm-share]").forEach((btn) => {
     btn.onclick = async () => {
+      const cv = await drawFundImage(kind, sharePayload);
       const kind = btn.dataset.admShare;
       const prevTxt = btn.textContent;
       btn.disabled = true;

@@ -317,3 +317,277 @@ export async function drawPlayerCard(p, { photo, label: monthLabel, rank } = {})
   g.fillStyle = "#cfe"; g.font = "500 26px system-ui, Arial"; g.fillText("ACM Sports Academy · https://tinyurl.com/Morning-Blasters", S / 2, 1035);
   return c;
 }
+
+export async function drawFundImage(kind, payload = {}) {
+  const {
+    cur,
+    prevBalance = 0,
+    ft = 0,
+    ht = 0,
+    free = 0,
+    collection = 0,
+    surplus = 0,
+    inHand = 0,
+    pendingList = [],
+    extraList = [],
+    asOf = "",
+    ftFee = 50,
+    htFee = 30,
+    groundFee = 1400,
+  } = payload;
+
+  const rs = (v) => (v < 0 ? "-₹" : "₹") + Math.abs(v).toLocaleString("en-IN");
+  const absRs = (v) => "₹" + Math.abs(v).toLocaleString("en-IN");
+  const dayFmt = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+  const W = 900, pad = 36;
+  const rrect = (ctx, x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
+  };
+
+  if (kind === "overall") {
+    if (!cur) return null;
+    const rows = [
+      ["Previous Committee Balance", rs(prevBalance), "#e8eef3"],
+      [`Daily Collection (${ft} FT×₹${ftFee} + ${ht} HT×₹${htFee}${free ? ` · ${free} Free` : ""})`, `+${absRs(collection)}`, "#34d399"],
+      ["Ground Fee", `-${absRs(groundFee)}`, "#f87171"],
+      ["Daily Balance", `${surplus >= 0 ? "+" : ""}${rs(surplus)}`, surplus < 0 ? "#f87171" : "#34d399"],
+    ];
+    if (cur.income) rows.push(["Other Income", `+${absRs(cur.income)}`, "#34d399"]);
+    if (cur.expenses) rows.push(["Other Expenses", `-${absRs(cur.expenses)}`, "#f87171"]);
+
+    const H = 480 + rows.length * 48 + 110;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d");
+
+    ctx.fillStyle = "#0f1720"; ctx.fillRect(0, 0, W, H);
+
+    const ban = ctx.createLinearGradient(0, 0, W, 0);
+    ban.addColorStop(0, "#125826"); ban.addColorStop(0.5, "#1f8a3b"); ban.addColorStop(1, "#125826");
+    ctx.fillStyle = ban; ctx.fillRect(0, 0, W, 114);
+    ctx.fillStyle = "#f2b705"; ctx.fillRect(0, 114, W, 5);
+
+    ctx.textAlign = "center"; ctx.fillStyle = "#fff";
+    ctx.font = "800 34px system-ui, sans-serif"; ctx.fillText("MORNING BLASTERS", W / 2, 46);
+    ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.font = "600 21px system-ui, sans-serif";
+    ctx.fillText(`COMMITTEE FUND DETAILS  ·  ${dayFmt(cur.date).toUpperCase()}`, W / 2, 90);
+
+    const bw = (W - pad * 2 - 20) / 2;
+    const drawBox = (x, y, w, h, label, valText, color, border) => {
+      rrect(ctx, x, y, w, h, 16);
+      ctx.fillStyle = "#1a2430"; ctx.fill();
+      ctx.strokeStyle = border || "rgba(255,255,255,0.1)"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#9aa7b2"; ctx.font = "600 18px system-ui, sans-serif";
+      ctx.fillText(label, x + 22, y + 36);
+      ctx.fillStyle = color; ctx.font = "800 34px system-ui, sans-serif";
+      ctx.fillText(valText, x + 22, y + 82);
+    };
+
+    drawBox(pad, 144, bw, 106, "💵 Cash in Hand", rs(inHand), inHand < 0 ? "#f87171" : "#34d399");
+    drawBox(pad + bw + 20, 144, bw, 106, "⏳ Pending from Players", absRs(cur.pending), "#f87171");
+    drawBox(pad, 268, W - pad * 2, 106, "🏦 Actual Committee Balance (Cash + Pending)", rs(cur.actual), cur.actual < 0 ? "#f87171" : "#34d399", "rgba(16,185,129,0.5)");
+
+    let y = 396;
+    const cardH = 52 + rows.length * 48 + 56;
+    rrect(ctx, pad, y, W - pad * 2, cardH, 16);
+    ctx.fillStyle = "#1a2430"; ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.font = "700 20px system-ui, sans-serif";
+    ctx.fillText("DAILY CALCULATION", pad + 22, y + 34);
+    y += 56;
+
+    for (const [lbl, valTxt, col] of rows) {
+      ctx.fillStyle = "rgba(255,255,255,0.06)"; ctx.fillRect(pad + 18, y - 14, W - pad * 2 - 36, 1);
+      ctx.textAlign = "left"; ctx.fillStyle = "#cbd5e1"; ctx.font = "500 19px system-ui, sans-serif";
+      ctx.fillText(lbl, pad + 22, y + 18);
+      ctx.textAlign = "right"; ctx.fillStyle = col; ctx.font = "700 20px system-ui, sans-serif";
+      ctx.fillText(valTxt, W - pad - 22, y + 18);
+      y += 48;
+    }
+
+    ctx.fillStyle = "rgba(255,255,255,0.16)"; ctx.fillRect(pad + 18, y - 10, W - pad * 2 - 36, 1.5);
+    ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = "800 21px system-ui, sans-serif";
+    ctx.fillText("Current Committee Balance", pad + 22, y + 26);
+    ctx.textAlign = "right"; ctx.fillStyle = cur.actual < 0 ? "#f87171" : "#34d399"; ctx.font = "800 24px system-ui, sans-serif";
+    ctx.fillText(rs(cur.actual), W - pad - 22, y + 26);
+
+    // Multi-styled footer (User side style)
+    const prefix = "💰 Players' Extra Money (kept separate): ";
+    const amount = absRs(cur.advance);
+    const sep = "   ·   ";
+    const brand = "ACM Sports Academy";
+    const fy = H - 28;
+
+    ctx.save();
+    ctx.textAlign = "left";
+    ctx.font = "600 18px system-ui, sans-serif";
+    const prefixW = ctx.measureText(prefix).width;
+    ctx.font = "800 19px system-ui, sans-serif";
+    const amountW = ctx.measureText(amount).width;
+    ctx.font = "600 18px system-ui, sans-serif";
+    const sepW = ctx.measureText(sep).width;
+    ctx.font = "500 16px system-ui, sans-serif";
+    const brandW = ctx.measureText(brand).width;
+
+    let fx = W / 2 - (prefixW + amountW + sepW + brandW) / 2;
+
+    ctx.fillStyle = "#9aa7b2"; ctx.font = "600 18px system-ui, sans-serif";
+    ctx.fillText(prefix, fx, fy); fx += prefixW;
+
+    ctx.fillStyle = "#34d399"; ctx.font = "800 19px system-ui, sans-serif";
+    ctx.fillText(amount, fx, fy); fx += amountW;
+
+    ctx.fillStyle = "#9aa7b2"; ctx.font = "600 18px system-ui, sans-serif";
+    ctx.fillText(sep, fx, fy); fx += sepW;
+
+    ctx.fillStyle = "#6b7885"; ctx.font = "500 16px system-ui, sans-serif";
+    ctx.fillText(brand, fx, fy);
+    ctx.restore();
+
+    return cv;
+  }
+
+  // Pending or Extra Paid player list image
+  const isPend = kind === "pending";
+  const byWarnAndAmt = (a, b) =>
+    (b.warning_level ?? 0) - (a.warning_level ?? 0) || a.balance - b.balance;
+
+  const list = (isPend ? pendingList : extraList)
+    .slice()
+    .sort((a, b) => (isPend ? byWarnAndAmt(a, b) : b.balance - a.balance));
+  const total = Math.abs(list.reduce((t, x) => t + x.balance, 0));
+
+  const imgEntries = await Promise.all(list.map(async (x) => [x.name, await loadImg(x.photo || x.photo_url)]));
+  const imgMap = Object.fromEntries(imgEntries);
+
+  const accent = isPend ? "#ef4444" : "#22c55e";
+  const rowH = 66;
+  const H = 192 + Math.max(list.length, 1) * rowH + 110;
+
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#0f1720"; ctx.fillRect(0, 0, W, H);
+
+  const asOfDateTxt = asOf ? `AS OF ${dayFmt(asOf).toUpperCase()}  ·  ` : "";
+  const badgeStr = isPend ? "⏳ PENDING FUND LIST" : "💰 EXTRA PAID LIST";
+  const badgeColor = isPend ? "#dc2626" : "#16a34a";
+
+  const ban = ctx.createLinearGradient(0, 0, W, 0);
+  if (isPend) {
+    ban.addColorStop(0, "#5c1010"); ban.addColorStop(0.5, "#991b1b"); ban.addColorStop(1, "#5c1010");
+  } else {
+    ban.addColorStop(0, "#0d4a22"); ban.addColorStop(0.5, "#15803d"); ban.addColorStop(1, "#0d4a22");
+  }
+  ctx.fillStyle = ban; ctx.fillRect(0, 0, W, 136);
+  ctx.fillStyle = accent; ctx.fillRect(0, 136, W, 5);
+
+  ctx.textAlign = "center"; ctx.fillStyle = "#fff";
+  ctx.font = "800 34px system-ui, sans-serif"; ctx.fillText("MORNING BLASTERS", W / 2, 46);
+
+  ctx.font = "900 24px system-ui, sans-serif";
+  const tw = ctx.measureText(badgeStr).width + 44;
+  rrect(ctx, (W - tw) / 2, 60, tw, 40, 999);
+  ctx.fillStyle = badgeColor; ctx.fill();
+  ctx.fillStyle = "#ffffff"; ctx.fillText(badgeStr, W / 2, 88);
+
+  const subBrand = "ACM SPORTS ACADEMY";
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.font = "600 17px system-ui, sans-serif";
+  const datePartW = ctx.measureText(asOfDateTxt).width;
+  ctx.font = "500 15px system-ui, sans-serif";
+  const subBrandW = ctx.measureText(subBrand).width;
+
+  let sx = W / 2 - (datePartW + subBrandW) / 2;
+  ctx.fillStyle = "rgba(255,255,255,0.88)"; ctx.font = "600 17px system-ui, sans-serif";
+  ctx.fillText(asOfDateTxt, sx, 124); sx += datePartW;
+  ctx.fillStyle = "rgba(255,255,255,0.62)"; ctx.font = "500 15px system-ui, sans-serif";
+  ctx.fillText(subBrand, sx, 124);
+  ctx.restore();
+
+  rrect(ctx, pad, 166, W - pad * 2, Math.max(list.length, 1) * rowH + 20, 16);
+  ctx.fillStyle = "#1a2430"; ctx.fill();
+
+  const warnStyles = {
+    1: { bg: "rgba(234, 179, 8, 0.18)", pill: "#ca8a04", label: "WARNING-1" },
+    2: { bg: "rgba(249, 115, 22, 0.22)", pill: "#ea580c", label: "WARNING-2" },
+    3: { bg: "rgba(239, 68, 68, 0.26)", pill: "#dc2626", label: "WARNING-3" },
+  };
+
+  let y = 176;
+  if (!list.length) {
+    ctx.textAlign = "center"; ctx.fillStyle = "#9aa7b2"; ctx.font = "600 22px system-ui, sans-serif";
+    ctx.fillText("Nobody", W / 2, y + 38);
+  } else {
+    list.forEach((x, i) => {
+      if (i > 0) {
+        ctx.fillStyle = "rgba(255,255,255,0.07)";
+        ctx.fillRect(pad + 20, y, W - pad * 2 - 40, 1);
+      }
+
+      const wl = isPend ? (x.warning_level ?? 0) : 0;
+      if (wl && warnStyles[wl]) {
+        rrect(ctx, pad + 10, y + 3, W - pad * 2 - 20, rowH - 6, 10);
+        ctx.fillStyle = warnStyles[wl].bg;
+        ctx.fill();
+      }
+
+      ctx.textAlign = "left"; ctx.fillStyle = "#9aa7b2"; ctx.font = "700 20px system-ui, sans-serif";
+      ctx.fillText(`${i + 1}.`, pad + 24, y + 40);
+
+      const ax = pad + 92, ay = y + rowH / 2, ar = 30;
+      const img = imgMap[x.name];
+      ctx.save();
+      ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2); ctx.clip();
+      if (img) {
+        const s = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, ax - ar, ay - ar, ar * 2, ar * 2);
+      } else {
+        ctx.fillStyle = "#334155"; ctx.fillRect(ax - ar, ay - ar, ar * 2, ar * 2);
+        ctx.fillStyle = "#e8eef3"; ctx.font = "700 16px system-ui, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        const ini = x.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+        ctx.fillText(ini, ax, ay + 1);
+        ctx.textBaseline = "alphabetic";
+      }
+      ctx.restore();
+
+      ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2);
+      ctx.strokeStyle = wl && warnStyles[wl] ? warnStyles[wl].pill : accent;
+      ctx.lineWidth = 2; ctx.stroke();
+
+      ctx.textAlign = "left"; ctx.fillStyle = "#e8eef3"; ctx.font = "600 22px system-ui, sans-serif";
+      ctx.fillText(x.name, pad + 130, y + 40);
+
+      if (wl && warnStyles[wl]) {
+        const nameW = ctx.measureText(x.name).width;
+        const bx = pad + 142 + nameW;
+        const badgeTxt = warnStyles[wl].label;
+        ctx.font = "800 13px system-ui, sans-serif";
+        const bw = ctx.measureText(badgeTxt).width + 18;
+        rrect(ctx, bx, y + 20, bw, 24, 999);
+        ctx.fillStyle = warnStyles[wl].pill; ctx.fill();
+        ctx.textAlign = "center"; ctx.fillStyle = "#ffffff";
+        ctx.fillText(badgeTxt, bx + bw / 2, y + 36);
+      }
+
+      ctx.textAlign = "right"; ctx.fillStyle = accent; ctx.font = "800 23px system-ui, sans-serif";
+      ctx.fillText(absRs(x.balance), W - pad - 24, y + 40);
+
+      y += rowH;
+    });
+  }
+
+  const ty = H - 84;
+  rrect(ctx, pad, ty, W - pad * 2, 56, 14);
+  ctx.fillStyle = isPend ? "rgba(239,68,68,0.18)" : "rgba(34,197,94,0.18)";
+  ctx.fill();
+  ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = "800 22px system-ui, sans-serif";
+  ctx.fillText(`TOTAL (${list.length} PLAYERS)`, pad + 24, ty + 36);
+  ctx.textAlign = "right"; ctx.fillStyle = accent; ctx.font = "800 26px system-ui, sans-serif";
+  ctx.fillText(absRs(total), W - pad - 24, ty + 36);
+
+  return cv;
+}
+
