@@ -37,14 +37,15 @@ async function loadPlayers() {
 
 function shell() {
   app.innerHTML = `<nav id="tabs" style="position:static;margin-bottom:12px;border-radius:12px;overflow:hidden">
-    <button data-t="match">Daily match</button><button data-t="fund">Fund</button><button data-t="gallery">Gallery</button><button data-t="players">Players</button><button data-t="import">Import history</button><button id="out">Log out</button></nav><div id="pane"></div>`;
+    <button data-t="match">Daily match</button><button data-t="fund">Fund</button><button data-t="gallery">Gallery</button><button data-t="sponsors">Sponsors</button>
+<button data-t="players">Players</button><button data-t="import">Import history</button><button id="out">Log out</button></nav><div id="pane"></div>`;
   $("#out").onclick = logout;
   document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; pane(); }));
   pane();
 }
 function pane() {
   document.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
-  ({ match: matchPane, gallery: galleryPane, players: playersPane, fund: fundPane, import: importPane })[tab]();
+  ({ match: matchPane, gallery: galleryPane, sponsors: sponsorsPane, players: playersPane, fund: fundPane, import: importPane })[tab]();
 }
 
 /* ---------- Players ---------- */
@@ -1215,5 +1216,102 @@ async function galleryPane() {
     };
   });
 }
+
+function compressLogo(file, maxSide = 400) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * scale);
+      cv.height = Math.round(img.height * scale);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      cv.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("Logo compression failed"))),
+        "image/webp",
+        0.88
+      );
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Invalid image")); };
+    img.src = url;
+  });
+}
+
+async function sponsorsPane() {
+  $("#pane").innerHTML = `<div class="card muted">Loading sponsors…</div>`;
+  const { data: items, error } = await c
+    .from("sponsors")
+    .select("*")
+    .order("created_at", { ascending: true });
+
+  if (error) return ($("#pane").innerHTML = `<div class="card muted">${esc(error.message)}</div>`);
+
+  $("#pane").innerHTML = `
+    <div class="card">
+      <h3 style="margin-top:0">🤝 Add Sponsor Logo</h3>
+      <div class="rowf" style="flex-wrap:wrap;gap:10px">
+        <input type="file" id="sp-file" accept="image/*">
+        <input type="text" id="sp-name" placeholder="Sponsor name (optional)" style="flex:1;min-width:180px">
+        <button class="btn" id="sp-up">Add Sponsor</button>
+      </div>
+      <div id="sp-status" class="muted" style="margin-top:8px;font-size:.85rem"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Active Sponsors (${items.length})</h3>
+      ${items.length ? `<div class="adm-gal-grid">${items.map((it) => `
+        <div class="adm-gal-card" data-sid="${it.id}" data-spath="${esc(it.storage_path)}">
+          <img src="${esc(it.logo_url)}" alt="${esc(it.name)}" style="object-fit:contain;background:#fff;padding:8px;height:100px">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:.85rem;margin-top:6px">
+            <span style="font-weight:600">${esc(it.name || "Sponsor")}</span>
+            <a class="link" data-sdel="${it.id}">Remove</a>
+          </div>
+        </div>`).join("")}</div>` : `<p class="muted">No sponsors added yet.</p>`}
+    </div>`;
+
+  $("#sp-up").onclick = async () => {
+    const file = $("#sp-file").files?.[0];
+    if (!file) return alert("Pick a logo image first.");
+    const name = $("#sp-name").value.trim();
+    const btn = $("#sp-up"), status = $("#sp-status");
+    btn.disabled = true;
+    status.textContent = "Optimizing & uploading…";
+
+    try {
+      const blob = await compressLogo(file);
+      const path = `sponsors/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.webp`;
+      const { error: upErr } = await c.storage
+        .from("gallery")
+        .upload(path, blob, { contentType: "image/webp", upsert: false });
+      if (upErr) throw upErr;
+
+      const { data: pub } = c.storage.from("gallery").getPublicUrl(path);
+      const { error: dbErr } = await c.from("sponsors").insert({
+        name,
+        logo_url: pub.publicUrl,
+        storage_path: path,
+      });
+      if (dbErr) throw dbErr;
+
+      sponsorsPane();
+    } catch (err) {
+      alert(err.message);
+      btn.disabled = false;
+      status.textContent = "";
+    }
+  };
+
+  document.querySelectorAll("[data-sdel]").forEach((a) => {
+    a.onclick = async () => {
+      if (!confirm("Remove this sponsor logo?")) return;
+      const card = a.closest("[data-sid]");
+      await c.storage.from("gallery").remove([card.dataset.spath]);
+      await c.from("sponsors").delete().eq("id", card.dataset.sid);
+      sponsorsPane();
+    };
+  });
+}
+
 
 start();

@@ -151,3 +151,14 @@ export async function getGallery() {
   if (error) throw error;
   return data ?? [];
 }
+
+export async function getSponsors() {
+  if (!live) return [];
+  const client = await sb();
+  const { data, error } = await client
+    .from("sponsors")
+    .select("*")
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}

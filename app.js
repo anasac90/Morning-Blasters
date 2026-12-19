@@ -1,4 +1,4 @@
-import { live, sb, getMonths, getMonth, getFund, getGallery, getFundHistory } from "./api.js?v=10";
+import { live, sb, getMonths, getMonth, getFund, getGallery, getFundHistory, getSponsors } from "./api.js?v=10";
 import { computeMonth, byRating, byPlayed } from "./stats.js?v=10";
 import { drawLineup, drawPlayerCard, drawFundImage, shareCanvas, splitTeams } from "./share.js?v=10";
 import { FEES, GROUND_FEE } from "./stats.js?v=10";
@@ -1170,6 +1170,61 @@ $("#month").onchange = (e) => load(e.target.value);
 const months = await getMonths();
 $("#month").innerHTML = months.map((m) => `<option value="${m}">${monthName(m)}</option>`).join("");
 load(months[0]);
+
+async function initSponsors() {
+  const bar = $("#sponsors-bar");
+  if (!bar) return;
+
+  let list = [];
+  try { list = await getSponsors(); } catch { return; }
+  if (!list.length) { bar.hidden = true; return; }
+
+  const itemHtml = (s) =>
+    `<div class="sponsor-item" title="${esc(s.name || "Sponsor")}">
+      <img src="${esc(s.logo_url)}" alt="${esc(s.name || "Sponsor")}" loading="lazy">
+    </div>`;
+
+  const baseHtml = list.map(itemHtml).join("");
+  bar.hidden = false;
+  bar.innerHTML = `
+    <div class="sponsors-title">Our Sponsors</div>
+    <div class="sponsors-viewport">
+      <div class="sponsors-track">${baseHtml}</div>
+    </div>`;
+
+  const viewport = bar.querySelector(".sponsors-viewport");
+  const track = bar.querySelector(".sponsors-track");
+
+  const updateRoll = () => {
+    viewport.classList.remove("is-rolling");
+    track.innerHTML = baseHtml;
+
+    // Only roll if logos overflow the visible width
+    if (track.scrollWidth > viewport.clientWidth + 4) {
+      track.innerHTML = baseHtml + baseHtml; // duplicate once for seamless loop
+      const dur = Math.max(14, list.length * 3.5);
+      viewport.style.setProperty("--sp-dur", `${dur}s`);
+      viewport.classList.add("is-rolling");
+    }
+  };
+
+  // Wait for logos to load so scrollWidth is accurate
+  await Promise.all(
+    [...track.querySelectorAll("img")].map((img) =>
+      img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; })
+    )
+  );
+  updateRoll();
+
+  let resizeTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(updateRoll, 200);
+  });
+}
+
+initSponsors();
+
 
 view.addEventListener("change", (e) => {
   if (e.target.id === "fdate") { fundDate = e.target.value; render(); }
