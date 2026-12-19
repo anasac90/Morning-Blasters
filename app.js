@@ -1,7 +1,7 @@
-import { live, sb, getMonths, getMonth, getFund, getGallery, getFundHistory, getSponsors } from "./api.js?v=10";
-import { computeMonth, byRating, byPlayed } from "./stats.js?v=10";
-import { drawLineup, drawPlayerCard, drawFundImage, shareCanvas, splitTeams } from "./share.js?v=10";
-import { FEES, GROUND_FEE } from "./stats.js?v=10";
+import { live, sb, getMonths, getMonth, getFund, getGallery, getFundHistory, getSponsors } from "./api.js?v=11";
+import { computeMonth, byRating, byPlayed } from "./stats.js?v=11";
+import { drawLineup, drawPlayerCard, drawFundImage, shareCanvas, splitTeams } from "./share.js?v=11";
+import { FEES, GROUND_FEE } from "./stats.js?v=11";
 
 const $ = (s) => document.querySelector(s);
 const view = $("#view");
@@ -1176,7 +1176,7 @@ async function initSponsors() {
   if (!bar) return;
 
   let list = [];
-  try { list = await getSponsors(); } catch { return; }
+  try { list = await getSponsors(); } catch (e) { console.error("Sponsors load failed:", e); return; }
   if (!list.length) { bar.hidden = true; return; }
 
   const itemHtml = (s) =>
