@@ -983,13 +983,12 @@ async function fundPaneInner() {
 
   document.querySelectorAll("[data-adm-share]").forEach((btn) => {
     btn.onclick = async () => {
-      const cv = await drawFundImage(kind, sharePayload);
       const kind = btn.dataset.admShare;
       const prevTxt = btn.textContent;
       btn.disabled = true;
       btn.textContent = "Generating…";
       try {
-        const cv = await drawAdminFundImage(kind, sharePayload);
+        const cv = await drawFundImage(kind, sharePayload);
         if (cv) await shareCanvas(cv, `admin-fund-${kind}-${today()}.jpg`);
       } finally {
         btn.disabled = false;
@@ -997,6 +996,7 @@ async function fundPaneInner() {
       }
     };
   });
+
 
   document.querySelectorAll("[data-warn]").forEach((selEl) => {
     selEl.onchange = async () => {
