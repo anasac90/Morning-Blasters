@@ -942,12 +942,7 @@ async function fundPaneInner() {
       </div>
       ${extraRowsHtml}
     </div>
-    <div class="card lead">
-      <div class="fund-sec-head">
-        <h3>🧾 Recent Payments</h3>
-      </div>
-      ${payRowsHtml}
-    </div>
+    
     <div class="card">
       <h3 style="margin-top:0">✏️ Edit Player Balances</h3>
       <p class="muted">Balance: negative = pending to pay, positive = paid extra. Any payment toward a pending balance (balance goes up) restarts the match-day counter and clears the warning.</p>
