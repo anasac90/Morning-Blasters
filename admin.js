@@ -1,7 +1,7 @@
-import { live, sb, getFund } from "./api.js?10";
-import { drawLineup, drawFundImage, shareCanvas } from "./share.js?v=10";
-import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=10";
-import { fetchRecordedMatchDates, getChargedDatesByPlayer, computeUnpaid } from "./fund-unpaid.js?v=9";
+import { live, sb, getFund } from "./api.js?11";
+import { drawLineup, drawFundImage, shareCanvas } from "./share.js?v=11";
+import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=11";
+import { fetchRecordedMatchDates, getChargedDatesByPlayer, computeUnpaid } from "./fund-unpaid.js?v=11";
 
 const app = document.getElementById("app");
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1217,27 +1217,114 @@ async function galleryPane() {
   });
 }
 
-function compressLogo(file, maxSide = 400) {
-  return new Promise((resolve, reject) => {
+function cropSponsorLogo(file) {
+  return new Promise((resolve) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
     img.onload = () => {
       URL.revokeObjectURL(url);
-      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-      const cv = document.createElement("canvas");
-      cv.width = Math.round(img.width * scale);
-      cv.height = Math.round(img.height * scale);
-      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-      cv.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error("Logo compression failed"))),
-        "image/webp",
-        0.88
-      );
+
+      const dlg = document.createElement("dialog");
+      dlg.style.cssText = "border:0;border-radius:16px;padding:16px;max-width:400px;width:94%;background:#1a232c;color:#e8eef3;text-align:center;";
+      dlg.innerHTML = `
+        <h3 style="margin:0 0 6px;font-size:1.05rem">Crop Sponsor Logo</h3>
+        <p style="margin:0 0 12px;font-size:.8rem;color:#9aa7b2">Drag to position · Slide to zoom into the logo</p>
+        <canvas id="sp-crop-cv" width="360" height="220" style="width:100%;max-width:360px;border-radius:12px;touch-action:none;cursor:grab;background:#0d131a"></canvas>
+        <div style="display:flex;align-items:center;gap:10px;margin:12px 4px">
+          <span style="font-size:.82rem;color:#9aa7b2">Zoom</span>
+          <input id="sp-crop-zoom" type="range" min="0.5" max="4" step="0.02" value="1" style="flex:1;accent-color:#1f8a3b">
+        </div>
+        <div style="display:flex;justify-content:center;gap:8px;margin-top:8px">
+          <button id="sp-crop-ok" class="btn" type="button">Crop &amp; Upload</button>
+          <button id="sp-crop-no" class="btn alt" type="button">Cancel</button>
+        </div>`;
+      document.body.appendChild(dlg);
+      dlg.showModal();
+
+      const cv = dlg.querySelector("#sp-crop-cv");
+      const ctx = cv.getContext("2d");
+      const zoomEl = dlg.querySelector("#sp-crop-zoom");
+
+      const W = 360, H = 220;
+      const CW = 300, CH = 120; // 2.5:1 crop box matching the sponsor ribbon pill
+      const CX = (W - CW) / 2, CY = (H - CH) / 2;
+      const baseScale = Math.min(CW / img.width, CH / img.height);
+
+      let zoom = 1, ox = 0, oy = 0, dragging = false, sx = 0, sy = 0;
+
+      const draw = () => {
+        const sc = baseScale * zoom;
+        const iw = img.width * sc, ih = img.height * sc;
+
+        ctx.clearRect(0, 0, W, H);
+
+        // White backing inside the crop box (matches the ribbon pill)
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(CX, CY, CW, CH);
+
+        ctx.drawImage(img, W / 2 - iw / 2 + ox, H / 2 - ih / 2 + oy, iw, ih);
+
+        // Dark mask outside the crop box
+        ctx.save();
+        ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
+        ctx.beginPath();
+        ctx.rect(0, 0, W, H);
+        ctx.rect(CX, CY, CW, CH);
+        ctx.fill("evenodd");
+
+        // Crop box border
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(CX, CY, CW, CH);
+        ctx.restore();
+      };
+
+      zoomEl.oninput = () => { zoom = +zoomEl.value; draw(); };
+
+      cv.onpointerdown = (e) => {
+        dragging = true; sx = e.clientX; sy = e.clientY;
+        cv.setPointerCapture(e.pointerId);
+        cv.style.cursor = "grabbing";
+      };
+      cv.onpointermove = (e) => {
+        if (!dragging) return;
+        const ratio = W / cv.getBoundingClientRect().width;
+        ox += (e.clientX - sx) * ratio;
+        oy += (e.clientY - sy) * ratio;
+        sx = e.clientX; sy = e.clientY;
+        draw();
+      };
+      cv.onpointerup = cv.onpointercancel = () => { dragging = false; cv.style.cursor = "grab"; };
+
+      const close = (res) => { dlg.close(); dlg.remove(); resolve(res); };
+      dlg.querySelector("#sp-crop-no").onclick = () => close(null);
+      dlg.oncancel = (e) => { e.preventDefault(); close(null); };
+
+      dlg.querySelector("#sp-crop-ok").onclick = () => {
+        const OUT_W = 500, OUT_H = 200;
+        const out = document.createElement("canvas");
+        out.width = OUT_W; out.height = OUT_H;
+        const octx = out.getContext("2d");
+
+        const factor = OUT_W / CW;
+        const sc = baseScale * zoom * factor;
+        const iw = img.width * sc, ih = img.height * sc;
+
+        // Keep transparent background if PNG, or fill white if you prefer solid cards
+        octx.fillStyle = "#ffffff";
+        octx.fillRect(0, 0, OUT_W, OUT_H);
+        octx.drawImage(img, OUT_W / 2 - iw / 2 + ox * factor, OUT_H / 2 - ih / 2 + oy * factor, iw, ih);
+
+        out.toBlob((blob) => close(blob), "image/webp", 0.9);
+      };
+
+      draw();
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Invalid image")); };
     img.src = url;
   });
 }
+
 
 async function sponsorsPane() {
   $("#pane").innerHTML = `<div class="card muted">Loading sponsors…</div>`;
@@ -1273,13 +1360,16 @@ async function sponsorsPane() {
   $("#sp-up").onclick = async () => {
     const file = $("#sp-file").files?.[0];
     if (!file) return alert("Pick a logo image first.");
+
+    const blob = await cropSponsorLogo(file);
+    if (!blob) return; // cancelled
+
     const name = $("#sp-name").value.trim();
     const btn = $("#sp-up"), status = $("#sp-status");
     btn.disabled = true;
-    status.textContent = "Optimizing & uploading…";
+    status.textContent = "Uploading…";
 
     try {
-      const blob = await compressLogo(file);
       const path = `sponsors/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.webp`;
       const { error: upErr } = await c.storage
         .from("gallery")
@@ -1301,6 +1391,7 @@ async function sponsorsPane() {
       status.textContent = "";
     }
   };
+
 
   document.querySelectorAll("[data-sdel]").forEach((a) => {
     a.onclick = async () => {
