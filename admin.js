@@ -1331,6 +1331,7 @@ async function sponsorsPane() {
   const { data: items, error } = await c
     .from("sponsors")
     .select("*")
+    .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
 
   if (error) return ($("#pane").innerHTML = `<div class="card muted">${esc(error.message)}</div>`);
@@ -1347,12 +1348,16 @@ async function sponsorsPane() {
     </div>
     <div class="card">
       <h3 style="margin-top:0">Active Sponsors (${items.length})</h3>
-      ${items.length ? `<div class="adm-gal-grid">${items.map((it) => `
+      ${items.length ? `<div class="adm-gal-grid">${items.map((it, idx) => `
         <div class="adm-gal-card" data-sid="${it.id}" data-spath="${esc(it.storage_path)}">
           <img src="${esc(it.logo_url)}" alt="${esc(it.name)}" style="object-fit:contain;background:#fff;padding:8px;height:100px">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:.85rem;margin-top:6px">
-            <span style="font-weight:600">${esc(it.name || "Sponsor")}</span>
+            <span style="font-weight:600">${idx + 1}. ${esc(it.name || "Sponsor")}</span>
             <a class="link" data-sdel="${it.id}">Remove</a>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:8px">
+            <button type="button" class="btn alt" data-smove="-1" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} style="flex:1;padding:4px 8px;font-size:.8rem">◀ Left</button>
+            <button type="button" class="btn alt" data-smove="1" data-idx="${idx}" ${idx === items.length - 1 ? "disabled" : ""} style="flex:1;padding:4px 8px;font-size:.8rem">Right ▶</button>
           </div>
         </div>`).join("")}</div>` : `<p class="muted">No sponsors added yet.</p>`}
     </div>`;
@@ -1362,7 +1367,7 @@ async function sponsorsPane() {
     if (!file) return alert("Pick a logo image first.");
 
     const blob = await cropSponsorLogo(file);
-    if (!blob) return; // cancelled
+    if (!blob) return;
 
     const name = $("#sp-name").value.trim();
     const btn = $("#sp-up"), status = $("#sp-status");
@@ -1377,10 +1382,12 @@ async function sponsorsPane() {
       if (upErr) throw upErr;
 
       const { data: pub } = c.storage.from("gallery").getPublicUrl(path);
+      const nextOrder = items.length ? Math.max(...items.map((x) => x.sort_order ?? 0)) + 1 : 0;
       const { error: dbErr } = await c.from("sponsors").insert({
         name,
         logo_url: pub.publicUrl,
         storage_path: path,
+        sort_order: nextOrder,
       });
       if (dbErr) throw dbErr;
 
@@ -1392,6 +1399,29 @@ async function sponsorsPane() {
     }
   };
 
+  document.querySelectorAll("[data-smove]").forEach((btn) => {
+    btn.onclick = async () => {
+      const idx = Number(btn.dataset.idx);
+      const dir = Number(btn.dataset.smove);
+      const targetIdx = idx + dir;
+      if (targetIdx < 0 || targetIdx >= items.length) return;
+
+      btn.disabled = true;
+      const reordered = [...items];
+      [reordered[idx], reordered[targetIdx]] = [reordered[targetIdx], reordered[idx]];
+
+      // Persist clean sequential sort_order for the two swapped rows
+      const a = reordered[idx], b = reordered[targetIdx];
+      const [r1, r2] = await Promise.all([
+        c.from("sponsors").update({ sort_order: idx }).eq("id", a.id),
+        c.from("sponsors").update({ sort_order: targetIdx }).eq("id", b.id),
+      ]);
+      if (r1.error || r2.error) {
+        alert((r1.error || r2.error).message);
+      }
+      sponsorsPane();
+    };
+  });
 
   document.querySelectorAll("[data-sdel]").forEach((a) => {
     a.onclick = async () => {
@@ -1403,6 +1433,7 @@ async function sponsorsPane() {
     };
   });
 }
+
 
 
 start();
