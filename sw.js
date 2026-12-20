@@ -1,5 +1,5 @@
-const CACHE_NAME = "mb-v8";
-const ASSETS = ["./", "./index.html", "./style.css?v=7", "./app.js?v=7", "./logo.png", "./install.js?v=8"];
+const CACHE_NAME = "mb-v11";
+const ASSETS = ["./", "./index.html", "./style.css?v=11", "./app.js?v=11", "./logo.png", "./install.js?v=11"];
 
 self.addEventListener("install", (e) => {
     e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
