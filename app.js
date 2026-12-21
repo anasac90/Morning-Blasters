@@ -688,6 +688,18 @@ function matches() {
 }
 
 let galPhotos = [];
+const GAL_INIT_LIMIT = 8;   // Photos shown in "All Moments" initially
+const GAL_STEP_LIMIT = 8;   // Photos revealed per "Load more" click
+const GAL_CAROUSEL_MAX = 10; // Max photos loaded per album carousel
+let galShown = GAL_INIT_LIMIT;
+
+const galTileHtml = (p, idx) => {
+  const cap = esc(p.caption || "");
+  return `<figure class="gal-tile" data-gal-idx="${idx}" role="button" tabindex="0">
+    <img src="${esc(p.photo_url)}" alt="${cap || "Morning Blasters"}" loading="lazy" onload="this.classList.add('is-loaded')">
+    ${cap ? `<figcaption>${cap}</figcaption>` : ""}
+  </figure>`;
+};
 
 async function gallery() {
   try {
@@ -697,44 +709,58 @@ async function gallery() {
   }
   if (!galPhotos.length) return `<div class="card muted">No photos yet.</div>`;
 
-  const featured = galPhotos.filter((p) => p.featured);
-  const stripItems = featured.length ? featured : galPhotos.slice(0, 8);
-  const loopItems = stripItems.length >= 3 ? [...stripItems, ...stripItems] : stripItems;
-  const duration = Math.max(18, stripItems.length * 4.5);
+  galShown = GAL_INIT_LIMIT;
 
-  const carouselHtml = `
-    <section class="gal-hero">
-      <div class="gal-hero-head">
-        <h3>✨ Matchday Highlights</h3>
-        <span class="muted">${galPhotos.length} photo${galPhotos.length > 1 ? "s" : ""}</span>
-      </div>
-      <div class="gal-marquee ${stripItems.length < 3 ? "static" : ""}" style="--dur:${duration}s">
-        <div class="gal-track">
-          ${loopItems.map((p) => {
-    const idx = galPhotos.indexOf(p);
-    const cap = esc(p.caption || "Morning Blasters");
-    return `<button type="button" class="gal-slide" data-gal-idx="${idx}">
+  // Group photos by album
+  const albumMap = new Map();
+  galPhotos.forEach((p, idx) => {
+    const key = (p.album || "General").trim() || "General";
+    if (!albumMap.has(key)) albumMap.set(key, []);
+    albumMap.get(key).push({ p, idx });
+  });
+
+  // Per-album smooth horizontal carousels
+  const albumCarouselsHtml = [...albumMap.entries()].map(([albumName, entries], aIdx) => {
+    const visible = entries.slice(0, GAL_CAROUSEL_MAX);
+    return `
+      <section class="gal-album-sec">
+        <div class="gal-hero-head">
+          <h3>📁 ${esc(albumName)}</h3>
+          <div class="gal-album-ctrl">
+            <span class="muted">${entries.length} photo${entries.length > 1 ? "s" : ""}</span>
+            <button type="button" class="gal-car-btn" data-car-scroll="-1" data-car-id="car-${aIdx}" aria-label="Scroll left">‹</button>
+            <button type="button" class="gal-car-btn" data-car-scroll="1" data-car-id="car-${aIdx}" aria-label="Scroll right">›</button>
+          </div>
+        </div>
+        <div class="gal-carousel" id="car-${aIdx}">
+          ${visible.map(({ p, idx }) => {
+      const cap = esc(p.caption || albumName);
+      return `<button type="button" class="gal-car-slide" data-gal-idx="${idx}">
               <img src="${esc(p.photo_url)}" alt="${cap}" loading="lazy">
               <div class="gal-slide-cap"><span>${cap}</span></div>
             </button>`;
-  }).join("")}
+    }).join("")}
         </div>
-      </div>
-    </section>`;
+      </section>`;
+  }).join("");
+
+  // Limited "All Moments" grid + Load more button
+  const initialSlice = galPhotos.slice(0, galShown);
+  const remaining = galPhotos.length - initialSlice.length;
 
   const masonryHtml = `
-    <h3 class="sec-head" style="margin-top:16px">All Moments</h3>
-    <div class="gal-masonry">
-      ${galPhotos.map((p, idx) => {
-    const cap = esc(p.caption || "");
-    return `<figure class="gal-tile" data-gal-idx="${idx}" role="button" tabindex="0">
-          <img src="${esc(p.photo_url)}" alt="${cap || "Morning Blasters"}" loading="lazy" onload="this.classList.add('is-loaded')">
-          ${cap ? `<figcaption>${cap}</figcaption>` : ""}
-        </figure>`;
-  }).join("")}
-    </div>`;
+    <h3 class="sec-head" style="margin-top:18px">All Moments</h3>
+    <div class="gal-masonry" id="gal-masonry">
+      ${initialSlice.map((p, idx) => galTileHtml(p, idx)).join("")}
+    </div>
+    ${remaining > 0 ? `
+      <div style="text-align:center;margin-top:14px">
+        <button type="button" class="btn alt" data-more-photos>
+          Reveal more pictures (${Math.min(GAL_STEP_LIMIT, remaining)} of ${remaining} left)
+        </button>
+      </div>` : ""}`;
 
-  return carouselHtml + masonryHtml;
+  return albumCarouselsHtml + masonryHtml;
 }
 
 function openGalleryModal(startIdx) {
@@ -748,35 +774,99 @@ function openGalleryModal(startIdx) {
     document.body.appendChild(dlg);
   }
 
+  let scale = 1, tx = 0, ty = 0;
+
   const paint = () => {
+    scale = 1; tx = 0; ty = 0;
     const item = galPhotos[cur];
     const dateStr = item.created_at ? dayName(item.created_at) : "";
+    const albumTag = item.album ? `<span class="gal-lb-album">${esc(item.album)}</span>` : "";
+
     dlg.innerHTML = `
       <div class="gal-lb">
-        <button type="button" class="gal-lb-close" id="gal-x" aria-label="Close">✕</button>
-        <div class="gal-lb-stage">
+        <div class="gal-lb-top">
+          <div class="gal-zoom-bar">
+            <button type="button" id="gal-zout" aria-label="Zoom out">−</button>
+            <span id="gal-zlvl">100%</span>
+            <button type="button" id="gal-zin" aria-label="Zoom in">+</button>
+            <button type="button" id="gal-zrst" aria-label="Reset zoom">Reset</button>
+          </div>
+          <button type="button" class="gal-lb-close" id="gal-x" aria-label="Close">✕</button>
+        </div>
+        <div class="gal-lb-stage" id="gal-stage">
           ${galPhotos.length > 1 ? `<button type="button" class="gal-lb-nav prev" id="gal-prev" aria-label="Previous">‹</button>` : ""}
-          <img src="${esc(item.photo_url)}" alt="${esc(item.caption || "")}">
+          <img id="gal-img" src="${esc(item.photo_url)}" alt="${esc(item.caption || "")}" draggable="false">
           ${galPhotos.length > 1 ? `<button type="button" class="gal-lb-nav next" id="gal-next" aria-label="Next">›</button>` : ""}
         </div>
         <div class="gal-lb-foot">
           <div>
+            ${albumTag}
             <b>${esc(item.caption || "Morning Blasters")}</b>
             ${dateStr ? `<small class="muted"> · ${dateStr}</small>` : ""}
           </div>
           <span class="muted">${cur + 1} / ${galPhotos.length}</span>
         </div>
       </div>`;
+
+    const imgEl = dlg.querySelector("#gal-img");
+    const lvlEl = dlg.querySelector("#gal-zlvl");
+
+    const applyZoom = () => {
+      if (scale <= 1) { scale = 1; tx = 0; ty = 0; }
+      imgEl.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+      imgEl.style.cursor = scale > 1 ? "grab" : "zoom-in";
+      lvlEl.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const setZoom = (next) => {
+      scale = Math.max(1, Math.min(4, Number(next.toFixed(2))));
+      applyZoom();
+    };
+
+    dlg.querySelector("#gal-zin").onclick = () => setZoom(scale + 0.5);
+    dlg.querySelector("#gal-zout").onclick = () => setZoom(scale - 0.5);
+    dlg.querySelector("#gal-zrst").onclick = () => setZoom(1);
+
+    // Double-click / double-tap toggle zoom
+    imgEl.ondblclick = () => setZoom(scale > 1 ? 1 : 2.2);
+
+    // Mouse wheel zoom
+    dlg.querySelector("#gal-stage").onwheel = (e) => {
+      e.preventDefault();
+      setZoom(scale + (e.deltaY < 0 ? 0.25 : -0.25));
+    };
+
+    // Drag to pan when zoomed in
+    let dragging = false, sx = 0, sy = 0;
+    imgEl.onpointerdown = (e) => {
+      if (scale <= 1) return;
+      dragging = true; sx = e.clientX - tx; sy = e.clientY - ty;
+      imgEl.setPointerCapture(e.pointerId);
+      imgEl.style.cursor = "grabbing";
+    };
+    imgEl.onpointermove = (e) => {
+      if (!dragging) return;
+      tx = e.clientX - sx;
+      ty = e.clientY - sy;
+      applyZoom();
+    };
+    imgEl.onpointerup = imgEl.onpointercancel = () => {
+      dragging = false;
+      if (scale > 1) imgEl.style.cursor = "grab";
+    };
+
     dlg.querySelector("#gal-x").onclick = () => dlg.close();
     const prev = dlg.querySelector("#gal-prev"), next = dlg.querySelector("#gal-next");
     if (prev) prev.onclick = () => { cur = (cur - 1 + galPhotos.length) % galPhotos.length; paint(); };
     if (next) next.onclick = () => { cur = (cur + 1) % galPhotos.length; paint(); };
+    applyZoom();
   };
 
   paint();
   if (!dlg.open) dlg.showModal();
   dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };
 }
+
 
 const FT_FEE = 50, HT_FEE = 30;
 
@@ -1144,6 +1234,35 @@ view.addEventListener("click", async (e) => {
     else more.parentElement.remove();
     return;
   }
+
+  const carBtn = e.target.closest("[data-car-scroll]");
+  if (carBtn) {
+    const el = document.getElementById(carBtn.dataset.carId);
+    if (el) {
+      const step = Math.max(260, el.clientWidth * 0.75);
+      el.scrollBy({ left: Number(carBtn.dataset.carScroll) * step, behavior: "smooth" });
+    }
+    return;
+  }
+
+  const morePhotos = e.target.closest("[data-more-photos]");
+  if (morePhotos) {
+    const next = galPhotos.slice(galShown, galShown + GAL_STEP_LIMIT);
+    const startIdx = galShown;
+    galShown += next.length;
+    const grid = view.querySelector("#gal-masonry");
+    if (grid && next.length) {
+      grid.insertAdjacentHTML("beforeend", next.map((p, i) => galTileHtml(p, startIdx + i)).join(""));
+    }
+    const rem = galPhotos.length - galShown;
+    if (rem > 0) {
+      morePhotos.textContent = `Reveal more pictures (${Math.min(GAL_STEP_LIMIT, rem)} of ${rem} left)`;
+    } else {
+      morePhotos.parentElement.remove();
+    }
+    return;
+  }
+
 
   const sl = e.target.closest("[data-share-leaders]");
   if (sl) {

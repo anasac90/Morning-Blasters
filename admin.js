@@ -1131,14 +1131,21 @@ async function galleryPane() {
     return;
   }
 
+  const albums = [...new Set(items.map((it) => (it.album || "General").trim()).filter(Boolean))].sort();
+  if (!albums.includes("General")) albums.unshift("General");
+
   $("#pane").innerHTML = `
     <div class="card">
       <h3 style="margin-top:0">📸 Upload Match / Team Photos</h3>
       <div class="rowf" style="flex-wrap:wrap;gap:10px">
         <input type="file" id="gal-file" accept="image/*" multiple>
-        <input type="text" id="gal-cap" placeholder="Caption (e.g. MBPL Season 2 Final)" style="flex:1;min-width:200px">
+        <input type="text" id="gal-album" list="gal-albums" placeholder="Album (e.g. MBPL Season 3)" value="${esc(albums[0] || "General")}" style="min-width:190px">
+        <datalist id="gal-albums">
+          ${albums.map((a) => `<option value="${esc(a)}">`).join("")}
+        </datalist>
+        <input type="text" id="gal-cap" placeholder="Caption (optional)" style="flex:1;min-width:180px">
         <label style="display:flex;align-items:center;gap:6px">
-          <input type="checkbox" id="gal-feat" checked> Show in top carousel
+          <input type="checkbox" id="gal-feat" checked> Featured
         </label>
         <button class="btn" id="gal-up">Upload</button>
       </div>
@@ -1149,9 +1156,10 @@ async function galleryPane() {
       ${items.length ? `<div class="adm-gal-grid">${items.map((it) => `
         <div class="adm-gal-card" data-gid="${it.id}" data-gpath="${esc(it.storage_path)}">
           <img src="${esc(it.photo_url)}" alt="" loading="lazy">
+          <input type="text" list="gal-albums" value="${esc(it.album || "General")}" placeholder="Album…" data-galbum="${it.id}">
           <input type="text" value="${esc(it.caption || "")}" placeholder="Caption…" data-gcap="${it.id}">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem">
-            <label><input type="checkbox" data-gfeat="${it.id}" ${it.featured ? "checked" : ""}> Carousel</label>
+            <label><input type="checkbox" data-gfeat="${it.id}" ${it.featured ? "checked" : ""}> Featured</label>
             <a class="link" data-gdel="${it.id}">Delete</a>
           </div>
         </div>`).join("")}</div>` : `<p class="muted">No photos uploaded yet.</p>`}
@@ -1160,6 +1168,7 @@ async function galleryPane() {
   $("#gal-up").onclick = async () => {
     const files = [...($("#gal-file").files ?? [])];
     if (!files.length) return alert("Pick at least one photo first.");
+    const album = $("#gal-album").value.trim() || "General";
     const caption = $("#gal-cap").value.trim();
     const featured = $("#gal-feat").checked;
     const btn = $("#gal-up"), status = $("#gal-status");
@@ -1180,6 +1189,7 @@ async function galleryPane() {
         const { error: dbErr } = await c.from("gallery_photos").insert({
           photo_url: pub.publicUrl,
           storage_path: path,
+          album,
           caption,
           featured,
         });
@@ -1192,6 +1202,13 @@ async function galleryPane() {
       status.textContent = "";
     }
   };
+
+  document.querySelectorAll("[data-galbum]").forEach((inp) => {
+    inp.onchange = async () => {
+      const album = inp.value.trim() || "General";
+      await c.from("gallery_photos").update({ album }).eq("id", inp.dataset.galbum);
+    };
+  });
 
   document.querySelectorAll("[data-gcap]").forEach((inp) => {
     inp.onchange = async () => {
@@ -1216,6 +1233,7 @@ async function galleryPane() {
     };
   });
 }
+
 
 function cropSponsorLogo(file) {
   return new Promise((resolve) => {
