@@ -98,7 +98,7 @@ function ratings() {
         </div>
         <button class="btn-wa" data-share-ratings>📤 Share Image</button>
       </div>
-      <div class="table-wrap"><table class="rating-table">
+      <div class="table-wrap ratings-wrap"><table class="rating-table">
         <thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Draw</th><th>Lost</th><th>MOM</th><th>Perf /5</th><th>Att /3.5</th><th>MOM /1.5</th><th>Loss</th><th>Total /10</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
@@ -1215,6 +1215,19 @@ function openMatch(date, cardEl) {
 async function render() {
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   view.innerHTML = await ({ ratings, leaders, matches, gallery, fund }[tab])();
+
+  if (tab === "ratings" && window.innerWidth <= 768) {
+    const wrap = view.querySelector(".ratings-wrap");
+    if (wrap && wrap.scrollWidth > wrap.clientWidth) {
+      wrap.scrollLeft = 0;
+      requestAnimationFrame(() => {
+        wrap.scrollTo({
+          left: wrap.scrollWidth - wrap.clientWidth,
+          behavior: "smooth",
+        });
+      });
+    }
+  }
 }
 
 view.addEventListener("click", async (e) => {
