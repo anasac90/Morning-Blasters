@@ -13,7 +13,7 @@ const dayName = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "short
 const MEDALS = ["🥇", "🥈", "🥉"];
 let matchLimit = 5;
 
-let data = null, tab = "matches", photos = {}, month = "";
+let data = null, tab = "matches", photos = {}, nicks = {}, month = "";
 
 let fundCache = null, fundDate = "";
 const c = live ? await sb() : null;
@@ -55,8 +55,11 @@ function assignSlots(list) {
 }
 
 async function load(m) {
-  month = m; matchLimit = 5; data = await getMonth(m); photos = {};
-  data.days.forEach((d) => d.players.forEach((p) => p.photo && (photos[p.name] = p.photo)));
+  month = m; matchLimit = 5; data = await getMonth(m); photos = {}; nicks = {};
+  data.days.forEach((d) => d.players.forEach((p) => {
+    if (p.photo) photos[p.name] = p.photo;
+    if (p.nick) nicks[p.name] = p.nick;
+  }));
   render();
 }
 
@@ -65,7 +68,7 @@ function ratings() {
   const rated = players.filter((p) => p.eligible).sort(byRating);
   const unrated = players.filter((p) => !p.eligible).sort(byPlayed);
 
-  const displayName = (p) => p.nick || p.nickname || p.name;
+  const displayName = (p) => nicks[p.name] || p.nick || p.nickname || p.name;
   const nickLink = (p) => `<a class="pl" data-player="${esc(p.name)}">${esc(displayName(p))}</a>`;
 
   const rows = rated.map((p, i) => `<tr><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${nickLink(p)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.tie)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td>
