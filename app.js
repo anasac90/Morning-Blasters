@@ -370,7 +370,7 @@ function leaders() {
   const header = `
     <div class="fund-sec-head" style="margin:4px 2px 12px">
       <div>
-        <h3 style="margin:0">${esc(monthOnly(month))} Toppers</h3>
+        <h3 style="margin:0">${esc(monthOnly(month))} Top Players</h3>
         <span class="muted" style="font-size:.82rem">Top 3 across all 4 categories</span>
       </div>
       <button class="btn-wa" data-share-leaders>📤 Share Image</button>
