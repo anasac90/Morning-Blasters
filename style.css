@@ -54,7 +54,7 @@ body {
 }
 
 .header-inner {
-  max-width: 900px;
+  max-width: 1020px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -175,7 +175,7 @@ nav button.on {
 }
 
 main {
-  max-width: 900px;
+  max-width: 1020px;
   margin: 0 auto;
   padding: 12px;
 }
@@ -499,14 +499,13 @@ dialog .grid b {
 
 .rating-table {
   width: 100%;
-  min-width: 760px; /* Keeps all 12 columns comfortable on mobile */
   border-collapse: separate;
   border-spacing: 0;
 }
 
 .rating-table th,
 .rating-table td {
-  padding: 10px 12px;
+  padding: 9px 7px;
   white-space: nowrap;
   border-bottom: 1px solid #8882;
 }
@@ -544,7 +543,6 @@ dialog .grid b {
   max-width: 190px;
   background: var(--card);
   z-index: 2;
-  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.25);
 }
 
 /* Sticky top-left corner headers stay above scrolling rows & columns */
@@ -625,20 +623,21 @@ dialog .grid b {
   font-size: 0.85rem;
 }
 
-/* Single-line player name + compact inline badges (uniform row height) */
+/* Two-line player cell: Line 1 = Name, Line 2 = All badges on one line (uniform row height) */
 .pl-info {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
   min-width: 0;
   max-width: 100%;
+  gap: 3px;
 }
 
 .pl-info .pl {
   font-weight: 700;
-  min-width: 0;
+  line-height: 1.2;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -648,8 +647,8 @@ dialog .grid b {
   display: inline-flex;
   align-items: center;
   flex-wrap: nowrap;
-  flex-shrink: 0;
   gap: 3px;
+  max-width: 100%;
 }
 
 .rt-badge {
@@ -657,11 +656,18 @@ dialog .grid b {
   align-items: center;
   padding: 1px 5px;
   border-radius: 999px;
-  font-size: 0.58rem;
+  font-size: 0.56rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   line-height: 1.25;
   white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rt-badge.active {
+  background: rgba(31, 138, 59, 0.2);
+  color: #4ade80;
+  border: 1px solid rgba(31, 138, 59, 0.42);
 }
 
 .rt-badge.rate-1 {
@@ -2051,6 +2057,22 @@ dialog .grid b {
 /* =========================================================
    10. RESPONSIVE BREAKPOINTS, LIGHT MODE & MOTION
    ========================================================= */
+@media (max-width: 880px) {
+  .rating-table {
+    min-width: 760px;
+  }
+
+  .rating-table th,
+  .rating-table td {
+    padding: 9px 10px;
+  }
+
+  .rating-table th:nth-child(2),
+  .rating-table td:nth-child(2) {
+    box-shadow: 4px 0 10px rgba(0, 0, 0, 0.25);
+  }
+}
+
 @media (max-width: 600px) {
   input,
   select {
@@ -2059,7 +2081,6 @@ dialog .grid b {
 
   .rating-table th,
   .rating-table td {
-    padding: 9px 10px;
     font-size: 0.88rem;
   }
 
@@ -2127,7 +2148,6 @@ dialog .grid b {
   .rt-badge.active {
     color: #15803d;
   }
-
   .rt-badge.rate-1 {
     color: #9a6b00;
   }
@@ -2154,51 +2174,4 @@ dialog .grid b {
   .gal-track {
     animation: none;
   }
-}
-
-/* Two-line player cell: Line 1 = Name, Line 2 = All badges on one line (uniform row height) */
-.pl-info {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  min-width: 0;
-  max-width: 100%;
-  gap: 3px;
-}
-
-.pl-info .pl {
-  font-weight: 700;
-  line-height: 1.2;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rt-badges {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 3px;
-  max-width: 100%;
-}
-
-.rt-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 5px;
-  border-radius: 999px;
-  font-size: 0.56rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  line-height: 1.25;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.rt-badge.active {
-  background: rgba(31, 138, 59, 0.2);
-  color: #4ade80;
-  border: 1px solid rgba(31, 138, 59, 0.42);
 }
