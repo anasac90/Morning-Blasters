@@ -1,7 +1,7 @@
-import { live, sb, getMonths, getMonth, getFund, getGallery, getFundHistory, getSponsors } from "./api.js?v=12";
-import { computeMonth, byRating, byPlayed } from "./stats.js?v=12";
-import { drawLineup, drawPlayerCard, drawFundImage, shareCanvas, splitTeams } from "./share.js?v=12";
-import { FEES, GROUND_FEE } from "./stats.js?v=12";
+import { live, sb, getMonths, getMonth, getFund, getGallery, getFundHistory, getSponsors } from "./api.js?v=13";
+import { computeMonth, byRating, byPlayed } from "./stats.js?v=13";
+import { drawLineup, drawPlayerCard, drawFundImage, shareCanvas, splitTeams } from "./share.js?v=13";
+import { FEES, GROUND_FEE } from "./stats.js?v=13";
 
 const $ = (s) => document.querySelector(s);
 const view = $("#view");
@@ -71,8 +71,57 @@ function ratings() {
   const displayName = (p) => nicks[p.name] || p.nick || p.nickname || p.name;
   const nickLink = (p) => `<a class="pl" data-player="${esc(p.name)}">${esc(displayName(p))}</a>`;
 
-  const rows = rated.map((p, i) => `<tr><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${nickLink(p)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.tie)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td>
-    <td>${p.performance.toFixed(2)}</td><td>${p.attendance.toFixed(2)}</td><td>${p.momScore.toFixed(2)}</td><td>−${p.failure.toFixed(2)}</td><td class="rating">${p.rating.toFixed(2)}</td></tr>`).join("");
+  // Top 3 Attendance (sorted by days played, then rating)
+  const topAttRank = new Map(
+    [...rated]
+      .sort((a, b) => b.played - a.played || b.rating - a.rating)
+      .slice(0, 3)
+      .map((p, idx) => [p.name, idx + 1])
+  );
+
+  const rows = rated.map((p, i) => {
+    const isTopRated = i < 3;
+    const attRank = topAttRank.get(p.name) || 0;
+    const isTopAtt = attRank > 0;
+
+    const rowClasses = [
+      isTopRated ? `rt-top rt-top-${i + 1}` : "",
+      isTopAtt ? "rt-att" : "",
+      isTopRated && isTopAtt ? "rt-dual" : "",
+    ].filter(Boolean).join(" ");
+
+    const badges = [
+      isTopRated ? `<span class="rt-badge rate-${i + 1}">${MEDALS[i]} Top ${i + 1}</span>` : "",
+      isTopAtt ? `<span class="rt-badge att">🔥 Att #${attRank}</span>` : "",
+    ].filter(Boolean).join("");
+
+    const rankCell = isTopRated
+      ? `<span class="rk-medal">${MEDALS[i]}</span>`
+      : `<span class="rk-num">${i + 1}</span>`;
+
+    return `<tr class="${rowClasses}">
+      <td>${rankCell}</td>
+      <td>
+        <span class="pl-cell">
+          ${avatar(p.name)}
+          <span class="pl-info">
+            ${nickLink(p)}
+            ${badges ? `<span class="rt-badges">${badges}</span>` : ""}
+          </span>
+        </span>
+      </td>
+      <td class="${isTopAtt ? "att-hot" : ""}">${n(p.played)}</td>
+      <td>${n(p.won)}</td>
+      <td>${n(p.tie)}</td>
+      <td>${n(p.lost)}</td>
+      <td>${n(p.mom)}</td>
+      <td>${p.performance.toFixed(2)}</td>
+      <td>${p.attendance.toFixed(2)}</td>
+      <td>${p.momScore.toFixed(2)}</td>
+      <td class="rt-loss">−${p.failure.toFixed(2)}</td>
+      <td><span class="rt-pill ${isTopRated ? `top-${i + 1}` : ""}">${p.rating.toFixed(2)}</span></td>
+    </tr>`;
+  }).join("");
 
   const podium = rated.slice(0, 3).map((p, i) => `
     <div class="card p${i + 1}">
@@ -93,12 +142,16 @@ function ratings() {
 
   return `<div class="podium">${podium}</div>
     <div class="card">
-      <div class="fund-sec-head" style="margin-bottom:4px">
+      <div class="fund-sec-head" style="margin-bottom:6px">
         <div>
-          <h3 class="rating-title" style="margin:0">${esc(monthOnly(month))} Player Ratings</h3>
-          <p class="muted rating-sub" style="margin:4px 0 0">Total Played: ${totalDays} Days · Minimum Attendance for rating: ${n(minPlay)} Days</p>
+          <h3 class="rating-title" style="margin:0;text-align:left">${esc(monthOnly(month))} Player Ratings</h3>
+          <p class="muted rating-sub" style="margin:4px 0 0;text-align:left">Total Played: ${totalDays} Days · Min Attendance: ${n(minPlay)} Days</p>
         </div>
         <button class="btn-wa" data-share-ratings>📤 Share Image</button>
+      </div>
+      <div class="rating-legend">
+        <span class="rt-badge rate-1">🥇 Top 3 Rated</span>
+        <span class="rt-badge att">🔥 Top 3 Attendance</span>
       </div>
       <div class="table-wrap ratings-wrap"><table class="rating-table">
         <thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Draw</th><th>Lost</th><th>MOM</th><th>Perf /5</th><th>Att /3.5</th><th>MOM /1.5</th><th>Loss</th><th>Total /10</th></tr></thead>
@@ -110,7 +163,6 @@ function ratings() {
       </p>
     </div>${unratedHtml}`;
 }
-
 
 async function drawRatingsTable() {
   const { totalDays, minPlay, players } = computeMonth(data);
