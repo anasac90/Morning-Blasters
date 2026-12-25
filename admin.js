@@ -1,7 +1,7 @@
-import { live, sb, getFund } from "./api.js?11";
-import { drawLineup, drawFundImage, shareCanvas } from "./share.js?v=11";
-import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=11";
-import { fetchRecordedMatchDates, getChargedDatesByPlayer, computeUnpaid } from "./fund-unpaid.js?v=11";
+import { live, sb, getFund } from "./api.js?12";
+import { drawLineup, drawFundImage, shareCanvas } from "./share.js?v=12";
+import { FEES, GROUND_FEE, feeFor } from "./stats.js?v=12";
+import { fetchRecordedMatchDates, getChargedDatesByPlayer, computeUnpaid } from "./fund-unpaid.js?v=12";
 
 const app = document.getElementById("app");
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

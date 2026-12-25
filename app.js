@@ -1,7 +1,7 @@
-import { live, sb, getMonths, getMonth, getFund, getGallery, getFundHistory, getSponsors } from "./api.js?v=11";
-import { computeMonth, byRating, byPlayed } from "./stats.js?v=11";
-import { drawLineup, drawPlayerCard, drawFundImage, shareCanvas, splitTeams } from "./share.js?v=11";
-import { FEES, GROUND_FEE } from "./stats.js?v=11";
+import { live, sb, getMonths, getMonth, getFund, getGallery, getFundHistory, getSponsors } from "./api.js?v=12";
+import { computeMonth, byRating, byPlayed } from "./stats.js?v=12";
+import { drawLineup, drawPlayerCard, drawFundImage, shareCanvas, splitTeams } from "./share.js?v=12";
+import { FEES, GROUND_FEE } from "./stats.js?v=12";
 
 const $ = (s) => document.querySelector(s);
 const view = $("#view");
