@@ -91,9 +91,11 @@ function ratings() {
     ].filter(Boolean).join(" ");
 
     const badges = [
+      `<span class="rt-badge active" title="Active Member (Met Min Attendance)">✓ Active</span>`,
       isTopRated ? `<span class="rt-badge rate-${i + 1}" title="Top ${i + 1} Rated">★${i + 1}</span>` : "",
       isTopAtt ? `<span class="rt-badge att att-${attRank}" title="Attendance #${attRank}">🔥${attRank}</span>` : "",
     ].filter(Boolean).join("");
+
 
     const rankCell = isTopRated
       ? `<span class="rk-medal">${MEDALS[i]}</span>`
@@ -150,9 +152,11 @@ function ratings() {
         <button class="btn-wa" data-share-ratings>📤 Share Image</button>
       </div>
       <div class="rating-legend">
-        <span class="rt-badge rate-1">🥇 Top 3 Rated</span>
-        <span class="rt-badge att">🔥 Top 3 Attendance</span>
+        <span class="rt-badge active">✓ Active</span>
+        <span class="rt-badge rate-1">★ Top 3 Rated</span>
+        <span class="rt-badge att-1">🔥 Top 3 Attendance</span>
       </div>
+
       <div class="table-wrap ratings-wrap"><table class="rating-table">
         <thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Draw</th><th>Lost</th><th>MOM</th><th>Perf /5</th><th>Att /3.5</th><th>MOM /1.5</th><th>Loss</th><th>Total /10</th></tr></thead>
         <tbody>${rows}</tbody>
