@@ -65,20 +65,19 @@ function ratings() {
   const rated = players.filter((p) => p.eligible).sort(byRating);
   const unrated = players.filter((p) => !p.eligible).sort(byPlayed);
 
-  const rows = rated.map((p, i) => `<tr><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${plink(p.name)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.tie)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td>
+  const displayName = (p) => p.nick || p.nickname || p.name;
+  const nickLink = (p) => `<a class="pl" data-player="${esc(p.name)}">${esc(displayName(p))}</a>`;
+
+  const rows = rated.map((p, i) => `<tr><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${nickLink(p)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.tie)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td>
     <td>${p.performance.toFixed(2)}</td><td>${p.attendance.toFixed(2)}</td><td>${p.momScore.toFixed(2)}</td><td>−${p.failure.toFixed(2)}</td><td class="rating">${p.rating.toFixed(2)}</td></tr>`).join("");
 
-  const podiumLabel = (p) => p.nick || p.nickname || p.name;
-
-  const podium = rated.slice(0, 3).map((p, i) => {
-    const label = podiumLabel(p);
-    return `<div class="card p${i + 1}">
+  const podium = rated.slice(0, 3).map((p, i) => `
+    <div class="card p${i + 1}">
       <div class="podium-medal">${MEDALS[i]}</div>
       <div class="podium-av">${avatar(p.name)}</div>
-      <a class="pl podium-name" data-player="${esc(p.name)}">${esc(label)}</a>
+      <a class="pl podium-name" data-player="${esc(p.name)}">${esc(displayName(p))}</a>
       <b class="rating podium-score">${p.rating.toFixed(2)}</b>
-    </div>`;
-  }).join("");
+    </div>`).join("");
 
   const unratedHtml = unrated.length
     ? `<details class="card"><summary>Other players (${unrated.length}) – Low Attendance</summary>
@@ -86,7 +85,7 @@ function ratings() {
           <input type="search" id="unrated-search" placeholder="Search player…" aria-label="Search other players">
         </div>
         <div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th>Played</th><th>Won</th><th>Draw</th><th>Lost</th><th>MOM</th></tr></thead>
-        <tbody id="unrated-body">${unrated.map((p, i) => `<tr data-name="${esc(p.name.toLowerCase())}"><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${plink(p.name)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.tie)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td></tr>`).join("")}</tbody></table></div></details>`
+        <tbody id="unrated-body">${unrated.map((p, i) => `<tr data-name="${esc(`${p.name} ${displayName(p)}`.toLowerCase())}"><td>${i + 1}</td><td><span class="pl-cell">${avatar(p.name)}${nickLink(p)}</span></td><td>${n(p.played)}</td><td>${n(p.won)}</td><td>${n(p.tie)}</td><td>${n(p.lost)}</td><td>${n(p.mom)}</td></tr>`).join("")}</tbody></table></div></details>`
     : "";
 
   return `<div class="podium">${podium}</div>
@@ -108,6 +107,7 @@ function ratings() {
       </p>
     </div>${unratedHtml}`;
 }
+
 
 async function drawRatingsTable() {
   const { totalDays, minPlay, players } = computeMonth(data);
@@ -367,7 +367,7 @@ function leaders() {
   const header = `
     <div class="fund-sec-head" style="margin:4px 2px 12px">
       <div>
-        <h3 style="margin:0">${esc(monthOnly(month))} Top Players</h3>
+        <h3 style="margin:0">${esc(monthOnly(month))} Toppers</h3>
         <span class="muted" style="font-size:.82rem">Top 3 across all 4 categories</span>
       </div>
       <button class="btn-wa" data-share-leaders>📤 Share Image</button>
@@ -1212,21 +1212,54 @@ function openMatch(date, cardEl) {
   requestAnimationFrame(() => box.classList.add("open"));
 }
 
+function smoothScrollToRight(el, duration = 950) {
+  const target = el.scrollWidth - el.clientWidth;
+  if (target <= 0) return;
+
+  el.scrollLeft = 0;
+  let startTime = null;
+  let cancelled = false;
+
+  // Cancel immediately if the user touches or scrolls manually
+  const cancel = () => {
+    cancelled = true;
+    el.removeEventListener("touchstart", cancel);
+    el.removeEventListener("pointerdown", cancel);
+    el.removeEventListener("wheel", cancel);
+  };
+  el.addEventListener("touchstart", cancel, { passive: true });
+  el.addEventListener("pointerdown", cancel, { passive: true });
+  el.addEventListener("wheel", cancel, { passive: true });
+
+  const step = (now) => {
+    if (cancelled) return;
+    if (!startTime) startTime = now;
+
+    const progress = Math.min((now - startTime) / duration, 1);
+    // Ease-out quintic: glides fast, then slows down softly like iOS inertia
+    const eased = 1 - Math.pow(1 - progress, 5);
+    el.scrollLeft = target * eased;
+
+    if (progress < 1) {
+      requestAnimationFrame(step);
+    } else {
+      cancel();
+    }
+  };
+
+  // Slight delay lets the tab render cleanly before starting the glide
+  setTimeout(() => {
+    if (!cancelled) requestAnimationFrame(step);
+  }, 120);
+}
+
 async function render() {
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   view.innerHTML = await ({ ratings, leaders, matches, gallery, fund }[tab])();
 
   if (tab === "ratings" && window.innerWidth <= 768) {
     const wrap = view.querySelector(".ratings-wrap");
-    if (wrap && wrap.scrollWidth > wrap.clientWidth) {
-      wrap.scrollLeft = 0;
-      requestAnimationFrame(() => {
-        wrap.scrollTo({
-          left: wrap.scrollWidth - wrap.clientWidth,
-          behavior: "smooth",
-        });
-      });
-    }
+    if (wrap) smoothScrollToRight(wrap, 950);
   }
 }
 
