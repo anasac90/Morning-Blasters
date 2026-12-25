@@ -409,7 +409,7 @@ dialog .grid b {
 }
 
 /* =========================================================
-   4. RATINGS TAB & PODIUM
+   4. RATINGS TAB, PODIUM & HIGHLIGHTS
    ========================================================= */
 .podium {
   display: grid;
@@ -479,6 +479,14 @@ dialog .grid b {
   text-align: center;
 }
 
+.rating-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+/* Scroll wrapper & base table */
 .table-wrap,
 .ratings-wrap {
   width: 100%;
@@ -508,6 +516,10 @@ dialog .grid b {
   top: 0;
   z-index: 3;
   background: var(--card);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid #8883;
 }
 
 /* Column 1: Frozen Rank (#) */
@@ -528,8 +540,8 @@ dialog .grid b {
 .rating-table td:nth-child(2) {
   position: sticky;
   left: 40px; /* Matches exact width of Column 1 */
-  min-width: 145px;
-  max-width: 175px;
+  min-width: 155px;
+  max-width: 190px;
   background: var(--card);
   z-index: 2;
   box-shadow: 4px 0 10px rgba(0, 0, 0, 0.25);
@@ -546,11 +558,183 @@ dialog .grid b {
   overflow: hidden;
 }
 
-.rating-table td:nth-child(2) .pl-cell .pl {
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Row backgrounds & opaque highlight tints (no bleed behind sticky columns) */
+.rating-table tbody tr {
+  --row-bg: var(--card);
 }
 
+.rating-table tbody tr:nth-child(even) {
+  --row-bg: color-mix(in srgb, var(--text) 3%, var(--card));
+}
+
+/* Attendance highlight: steps down from #1 blue to #3 light blue */
+.rating-table tbody tr.rt-att-1 {
+  --row-bg: color-mix(in srgb, #0ea5e9 11%, var(--card));
+}
+.rating-table tbody tr.rt-att-2 {
+  --row-bg: color-mix(in srgb, #0ea5e9 6.5%, var(--card));
+}
+.rating-table tbody tr.rt-att-3 {
+  --row-bg: color-mix(in srgb, #0ea5e9 3%, var(--card));
+}
+
+/* Top 3 Rated highlight (takes precedence if also Top 3 Attendance) */
+.rating-table tbody tr.rt-top-1 {
+  --row-bg: color-mix(in srgb, #f2b705 16%, var(--card));
+}
+.rating-table tbody tr.rt-top-2 {
+  --row-bg: color-mix(in srgb, #94a3b8 14%, var(--card));
+}
+.rating-table tbody tr.rt-top-3 {
+  --row-bg: color-mix(in srgb, #d97706 13%, var(--card));
+}
+
+.rating-table tbody tr td {
+  background: var(--row-bg);
+}
+
+/* Left accent stripe on highlighted rows */
+.rating-table tbody tr.rt-top-1 td:first-child {
+  box-shadow: inset 4px 0 0 #f2b705;
+}
+.rating-table tbody tr.rt-top-2 td:first-child {
+  box-shadow: inset 4px 0 0 #b0b8c0;
+}
+.rating-table tbody tr.rt-top-3 td:first-child {
+  box-shadow: inset 4px 0 0 #c8803a;
+}
+.rating-table tbody tr.rt-att-1:not(.rt-top) td:first-child {
+  box-shadow: inset 4px 0 0 #0ea5e9;
+}
+.rating-table tbody tr.rt-att-2:not(.rt-top) td:first-child {
+  box-shadow: inset 4px 0 0 rgba(14, 165, 233, 0.62);
+}
+.rating-table tbody tr.rt-att-3:not(.rt-top) td:first-child {
+  box-shadow: inset 4px 0 0 rgba(14, 165, 233, 0.32);
+}
+
+/* Rank cell */
+.rk-medal {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.rk-num {
+  font-weight: 700;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* Single-line player name + compact inline badges (uniform row height) */
+.pl-info {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pl-info .pl {
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rt-badges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: 3px;
+}
+
+.rt-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.rt-badge.rate-1 {
+  background: rgba(242, 183, 5, 0.22);
+  color: #f5c518;
+  border: 1px solid rgba(242, 183, 5, 0.45);
+}
+.rt-badge.rate-2 {
+  background: rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+}
+.rt-badge.rate-3 {
+  background: rgba(217, 119, 6, 0.22);
+  color: #f59e0b;
+  border: 1px solid rgba(217, 119, 6, 0.4);
+}
+
+.rt-badge.att,
+.rt-badge.att-1 {
+  background: rgba(14, 165, 233, 0.22);
+  color: #38bdf8;
+  border: 1px solid rgba(14, 165, 233, 0.48);
+}
+.rt-badge.att-2 {
+  background: rgba(14, 165, 233, 0.14);
+  color: #7dd3fc;
+  border: 1px solid rgba(14, 165, 233, 0.32);
+}
+.rt-badge.att-3 {
+  background: rgba(14, 165, 233, 0.08);
+  color: #bae6fd;
+  border: 1px solid rgba(14, 165, 233, 0.22);
+}
+
+/* Stat accents */
+.rating-table td.att-hot {
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.rating-table td.rt-loss {
+  color: #f87171;
+  font-weight: 600;
+}
+
+/* Pill-styled Total /10 score */
+.rt-pill {
+  display: inline-block;
+  min-width: 48px;
+  text-align: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.88rem;
+  background: rgba(31, 138, 59, 0.18);
+  color: #4ade80;
+}
+
+.rt-pill.top-1 {
+  background: linear-gradient(135deg, #f2b705, #d97706);
+  color: #10161c;
+}
+.rt-pill.top-2 {
+  background: linear-gradient(135deg, #cbd5e1, #94a3b8);
+  color: #10161c;
+}
+.rt-pill.top-3 {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fff;
+}
+
+/* Low-attendance player search */
 .unrated-search-wrap {
   margin: 10px 0;
 }
@@ -1865,7 +2049,7 @@ dialog .grid b {
 }
 
 /* =========================================================
-   10. RESPONSIVE BREAKPOINTS & MOTION PREFERENCES
+   10. RESPONSIVE BREAKPOINTS, LIGHT MODE & MOTION
    ========================================================= */
 @media (max-width: 600px) {
   input,
@@ -1881,8 +2065,8 @@ dialog .grid b {
 
   .rating-table th:nth-child(2),
   .rating-table td:nth-child(2) {
-    min-width: 130px;
-    max-width: 150px;
+    min-width: 148px;
+    max-width: 170px;
   }
 
   .gal-car-slide {
@@ -1939,183 +2123,6 @@ dialog .grid b {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sponsors-viewport.is-rolling .sponsors-track,
-  .gal-track {
-    animation: none;
-  }
-}
-
-/* ---------- Ratings Table: Highlights, Badges & Modern Polish ---------- */
-.rating-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0 10px;
-}
-
-.rating-table thead th {
-  text-transform: uppercase;
-  font-size: 0.72rem;
-  letter-spacing: 0.05em;
-  border-bottom: 2px solid #8883;
-}
-
-.rating-table tbody tr {
-  --row-bg: var(--card);
-}
-
-.rating-table tbody tr:nth-child(even) {
-  --row-bg: color-mix(in srgb, var(--text) 3%, var(--card));
-}
-
-/* Row highlight tints (opaque via color-mix so sticky columns never bleed) */
-.rating-table tbody tr.rt-att {
-  --row-bg: color-mix(in srgb, #0ea5e9 11%, var(--card));
-}
-
-.rating-table tbody tr.rt-top-1 {
-  --row-bg: color-mix(in srgb, #f2b705 16%, var(--card));
-}
-
-.rating-table tbody tr.rt-top-2 {
-  --row-bg: color-mix(in srgb, #94a3b8 14%, var(--card));
-}
-
-.rating-table tbody tr.rt-top-3 {
-  --row-bg: color-mix(in srgb, #d97706 13%, var(--card));
-}
-
-.rating-table tbody tr td {
-  background: var(--row-bg);
-}
-
-/* Left accent stripe on highlighted rows */
-.rating-table tbody tr.rt-top-1 td:first-child {
-  box-shadow: inset 4px 0 0 #f2b705;
-}
-.rating-table tbody tr.rt-top-2 td:first-child {
-  box-shadow: inset 4px 0 0 #b0b8c0;
-}
-.rating-table tbody tr.rt-top-3 td:first-child {
-  box-shadow: inset 4px 0 0 #c8803a;
-}
-.rating-table tbody tr.rt-att:not(.rt-top) td:first-child {
-  box-shadow: inset 4px 0 0 #0ea5e9;
-}
-
-/* Rank cell */
-.rk-medal {
-  font-size: 1.05rem;
-  line-height: 1;
-}
-
-.rk-num {
-  font-weight: 700;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-/* Stacked player name + micro-badges (stays compact on phones) */
-.pl-info {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-  gap: 2px;
-}
-
-.pl-info .pl {
-  font-weight: 700;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.rt-badges {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.rt-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 0.64rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  line-height: 1.35;
-  white-space: nowrap;
-}
-
-.rt-badge.rate-1 {
-  background: rgba(242, 183, 5, 0.22);
-  color: #f5c518;
-  border: 1px solid rgba(242, 183, 5, 0.45);
-}
-
-.rt-badge.rate-2 {
-  background: rgba(148, 163, 184, 0.22);
-  color: #cbd5e1;
-  border: 1px solid rgba(148, 163, 184, 0.4);
-}
-
-.rt-badge.rate-3 {
-  background: rgba(217, 119, 6, 0.22);
-  color: #f59e0b;
-  border: 1px solid rgba(217, 119, 6, 0.4);
-}
-
-.rt-badge.att {
-  background: rgba(14, 165, 233, 0.18);
-  color: #38bdf8;
-  border: 1px solid rgba(14, 165, 233, 0.4);
-}
-
-/* Highlighted Played cell for Top 3 Attendance */
-.rating-table td.att-hot {
-  font-weight: 800;
-  color: #38bdf8;
-}
-
-/* Soft red for loss penalty */
-.rating-table td.rt-loss {
-  color: #f87171;
-  font-weight: 600;
-}
-
-/* Pill-styled Total /10 score */
-.rt-pill {
-  display: inline-block;
-  min-width: 48px;
-  text-align: center;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-weight: 800;
-  font-size: 0.88rem;
-  background: rgba(31, 138, 59, 0.18);
-  color: #4ade80;
-}
-
-.rt-pill.top-1 {
-  background: linear-gradient(135deg, #f2b705, #d97706);
-  color: #10161c;
-}
-
-.rt-pill.top-2 {
-  background: linear-gradient(135deg, #cbd5e1, #94a3b8);
-  color: #10161c;
-}
-
-.rt-pill.top-3 {
-  background: linear-gradient(135deg, #d97706, #b45309);
-  color: #fff;
-}
-
-/* Light-mode readability adjustments */
 @media (prefers-color-scheme: light) {
   .rt-badge.rate-1 {
     color: #9a6b00;
@@ -2127,10 +2134,20 @@ dialog .grid b {
     color: #9a3412;
   }
   .rt-badge.att,
+  .rt-badge.att-1,
+  .rt-badge.att-2,
+  .rt-badge.att-3,
   .rating-table td.att-hot {
     color: #0369a1;
   }
   .rt-pill {
     color: #15803d;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sponsors-viewport.is-rolling .sponsors-track,
+  .gal-track {
+    animation: none;
   }
 }

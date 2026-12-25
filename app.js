@@ -86,13 +86,13 @@ function ratings() {
 
     const rowClasses = [
       isTopRated ? `rt-top rt-top-${i + 1}` : "",
-      isTopAtt ? "rt-att" : "",
+      isTopAtt ? `rt-att rt-att-${attRank}` : "",
       isTopRated && isTopAtt ? "rt-dual" : "",
     ].filter(Boolean).join(" ");
 
     const badges = [
-      isTopRated ? `<span class="rt-badge rate-${i + 1}">${MEDALS[i]} Top ${i + 1}</span>` : "",
-      isTopAtt ? `<span class="rt-badge att">🔥 Att #${attRank}</span>` : "",
+      isTopRated ? `<span class="rt-badge rate-${i + 1}" title="Top ${i + 1} Rated">★${i + 1}</span>` : "",
+      isTopAtt ? `<span class="rt-badge att att-${attRank}" title="Attendance #${attRank}">🔥${attRank}</span>` : "",
     ].filter(Boolean).join("");
 
     const rankCell = isTopRated
