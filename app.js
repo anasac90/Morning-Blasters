@@ -9,6 +9,11 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const n = (v) => (Number.isInteger(v) ? v : v.toFixed(1));
 const monthName = (m) => new Date(m + "-01").toLocaleString("en", { month: "long", year: "numeric" });
 const monthOnly = (m) => new Date(m + "-01").toLocaleString("en", { month: "long" });
+const periodLabel = (m) => {
+  if (m === "ALL") return "All-Time";
+  if (m.startsWith("YEAR:")) return `${m.slice(5)} Season`;
+  return monthName(m);
+};
 const dayName = (d) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const MEDALS = ["🥇", "🥈", "🥉"];
 let matchLimit = 5;
