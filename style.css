@@ -962,47 +962,6 @@ dialog .grid b {
   background: linear-gradient(90deg, #dc2626, #ff4757);
 }
 
-.h2h-title {
-  text-align: center;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 10px;
-}
-
-.h2h-side small {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--muted);
-  margin-top: 2px;
-}
-
-.h2h-mid small {
-  display: block;
-  font-size: 0.62rem;
-  letter-spacing: 0.05em;
-}
-
-.h2h-years {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid #8883;
-}
-
-.h2h-years th,
-.h2h-years td {
-  text-align: center;
-  padding: 6px 4px;
-  font-size: 0.84rem;
-}
-
-.h2h-years th:first-child,
-.h2h-years td:first-child {
-  text-align: left;
-}
-
 /* Match result cards */
 .matches-list {
   display: grid;

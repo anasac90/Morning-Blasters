@@ -708,157 +708,36 @@ function matchCardHtml(d) {
   </article>`;
 }
 
-function buildH2HCard(days, label) {
-  let blueW = 0, redW = 0, draws = 0;
-  const byYear = new Map();
-
-  days.forEach((d) => {
-    const b = Number(d.blue ?? d.blue_score ?? 0);
-    const r = Number(d.red ?? d.red_score ?? 0);
-    const yr = (d.date || "").slice(0, 4) || "Other";
-
-    if (!byYear.has(yr)) byYear.set(yr, { blueW: 0, redW: 0, draws: 0, total: 0 });
-    const y = byYear.get(yr);
-    y.total++;
-
-    if (b > r) { blueW++; y.blueW++; }
-    else if (r > b) { redW++; y.redW++; }
-    else { draws++; y.draws++; }
-  });
-
-  const total = blueW + redW + draws;
-  const bPct = total ? (blueW / total) * 100 : 50;
-  const rPct = total ? (redW / total) * 100 : 50;
-
-  // Show year-by-year table when viewing All-Time (and more than 1 year exists)
-  const yearlyRows =
-    month === "ALL" && byYear.size > 1
-      ? `<div class="h2h-years">
-          <table>
-            <thead>
-              <tr><th>Year</th><th class="blue">Blue W</th><th>Draw</th><th class="red">Red W</th><th>Total</th></tr>
-            </thead>
-            <tbody>
-              ${[...byYear.entries()]
-        .sort((a, b) => b[0].localeCompare(a[0]))
-        .map(([yr, s]) => `
-                  <tr>
-                    <td><b>${esc(yr)}</b></td>
-                    <td class="blue"><b>${s.blueW}</b></td>
-                    <td class="muted">${s.draws}</td>
-                    <td class="red"><b>${s.redW}</b></td>
-                    <td>${s.total}</td>
-                  </tr>`).join("")}
-            </tbody>
-          </table>
-        </div>`
-      : "";
-
-  return `
-    <div class="card h2h-card">
-      <div class="h2h-title">${esc(label)} · Head-to-Head (${total} Matches)</div>
-      <div class="h2h-nums">
-        <div class="h2h-side blue">
-          <span>BLUE TEAM</span>
-          <b>${blueW}</b>
-          <small>${blueW}W · ${draws}D · ${redW}L</small>
-        </div>
-        <div class="h2h-mid">
-          <div>${draws}</div>
-          <small>DRAWS</small>
-        </div>
-        <div class="h2h-side red">
-          <span>RED TEAM</span>
-          <b>${redW}</b>
-          <small>${redW}W · ${draws}D · ${blueW}L</small>
-        </div>
-      </div>
-      <div class="h2h-bar">
-        <div class="h2h-fill-b" style="width:${bPct}%"></div>
-        <div class="h2h-fill-r" style="width:${rPct}%"></div>
-      </div>
-      ${yearlyRows}
-    </div>`;
-}
-
-
 function matches() {
   let blueWins = 0, redWins = 0, draws = 0;
-  const byYear = new Map();
-
   for (const d of data.days) {
-    const yr = (d.date || "").slice(0, 4) || "Other";
-    if (!byYear.has(yr)) byYear.set(yr, { blueWins: 0, redWins: 0, draws: 0, total: 0 });
-    const y = byYear.get(yr);
-    y.total++;
-
-    if (d.blue > d.red) {
-      blueWins++; y.blueWins++;
-    } else if (d.red > d.blue) {
-      redWins++; y.redWins++;
-    } else if (d.hasShootout && d.bluePen != null && d.redPen != null && d.bluePen !== d.redPen) {
-      if (d.bluePen > d.redPen) { blueWins++; y.blueWins++; }
-      else { redWins++; y.redWins++; }
-    } else {
-      draws++; y.draws++;
-    }
+    if (d.blue > d.red) blueWins++;
+    else if (d.red > d.blue) redWins++;
+    else if (d.hasShootout && d.bluePen != null && d.redPen != null && d.bluePen !== d.redPen) {
+      if (d.bluePen > d.redPen) blueWins++;
+      else redWins++;
+    } else draws++;
   }
-
   const total = data.days.length || 1;
   const bluePct = Math.round((blueWins / total) * 100);
   const redPct = Math.round((redWins / total) * 100);
 
-  const yearlyRows =
-    month === "ALL" && byYear.size > 1
-      ? `<div class="h2h-years">
-          <table>
-            <thead>
-              <tr><th>Year</th><th class="blue">Blue W</th><th>Draw</th><th class="red">Red W</th><th>Total</th></tr>
-            </thead>
-            <tbody>
-              ${[...byYear.entries()]
-        .sort((a, b) => b[0].localeCompare(a[0]))
-        .map(([yr, s]) => `
-                  <tr>
-                    <td><b>${esc(yr)}</b></td>
-                    <td class="blue"><b>${s.blueWins}</b></td>
-                    <td class="muted">${s.draws}</td>
-                    <td class="red"><b>${s.redWins}</b></td>
-                    <td>${s.total}</td>
-                  </tr>`).join("")}
-            </tbody>
-          </table>
-        </div>`
-      : "";
-
   const summary = `
-    <h3 class="sec-head">${esc(periodLabel(month))} Head-to-Head</h3>
+    <h3 class="sec-head">${esc(monthOnly(month))} Head-to-Head</h3>
     <div class="card h2h-card">
       <div class="h2h-nums">
-        <div class="h2h-side blue">
-          <span>BLUE WINS</span>
-          <b>${blueWins}</b>
-          <small>${blueWins}W · ${draws}D · ${redWins}L</small>
-        </div>
-        <div class="h2h-mid">
-          <span>${draws ? `${draws} DRAW${draws > 1 ? "S" : ""}` : `${data.days.length} MATCHES`}</span>
-        </div>
-        <div class="h2h-side red">
-          <span>RED WINS</span>
-          <b>${redWins}</b>
-          <small>${redWins}W · ${draws}D · ${blueWins}L</small>
-        </div>
+        <div class="h2h-side blue"><span>BLUE WINS</span><b>${blueWins}</b></div>
+        <div class="h2h-mid"><span>${draws ? `${draws} DRAW${draws > 1 ? "S" : ""}` : `${data.days.length} MATCHES`}</span></div>
+        <div class="h2h-side red"><span>RED WINS</span><b>${redWins}</b></div>
       </div>
       <div class="h2h-bar">
         <div class="h2h-fill-b" style="width:${bluePct}%"></div>
         <div class="h2h-fill-r" style="width:${redPct}%"></div>
       </div>
-      ${yearlyRows}
     </div>
     <br/>`;
 
-  // Always sort newest-first (works for single month, full year, and All-Time)
-  const allDays = [...data.days].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const allDays = [...data.days].reverse();
   const visible = allDays.slice(0, matchLimit);
   const remaining = allDays.length - visible.length;
 
@@ -871,7 +750,6 @@ function matches() {
 
   return `${summary}<h3 class="sec-head">Match Results</h3><div class="matches-list">${cards || `<div class="card muted">No matches yet.</div>`}</div>${moreBtn}`;
 }
-
 
 let galPhotos = [];
 const GAL_INIT_LIMIT = 8;
