@@ -1134,15 +1134,21 @@ async function galleryPane() {
   const albums = [...new Set(items.map((it) => (it.album || "General").trim()).filter(Boolean))].sort();
   if (!albums.includes("General")) albums.unshift("General");
 
+  const albumOptions = (selected) =>
+    albums
+      .map((a) => `<option value="${esc(a)}" ${a === selected ? "selected" : ""}>${esc(a)}</option>`)
+      .join("");
+
   $("#pane").innerHTML = `
     <div class="card">
       <h3 style="margin-top:0">📸 Upload Match / Team Photos</h3>
-      <div class="rowf" style="flex-wrap:wrap;gap:10px">
+      <div class="rowf" style="flex-wrap:wrap;gap:10px;align-items:center">
         <input type="file" id="gal-file" accept="image/*" multiple>
-        <input type="text" id="gal-album" list="gal-albums" placeholder="Album (e.g. MBPL Season 3)" value="${esc(albums[0] || "General")}" style="min-width:190px">
-        <datalist id="gal-albums">
-          ${albums.map((a) => `<option value="${esc(a)}">`).join("")}
-        </datalist>
+        <select id="gal-album-sel" style="min-width:170px">
+          ${albumOptions(albums[0])}
+          <option value="__new__">➕ Create new album…</option>
+        </select>
+        <input type="text" id="gal-album-new" placeholder="New album name" style="display:none;min-width:170px">
         <input type="text" id="gal-cap" placeholder="Caption (optional)" style="flex:1;min-width:180px">
         <label style="display:flex;align-items:center;gap:6px">
           <input type="checkbox" id="gal-feat" checked> Featured
@@ -1156,7 +1162,9 @@ async function galleryPane() {
       ${items.length ? `<div class="adm-gal-grid">${items.map((it) => `
         <div class="adm-gal-card" data-gid="${it.id}" data-gpath="${esc(it.storage_path)}">
           <img src="${esc(it.photo_url)}" alt="" loading="lazy">
-          <input type="text" list="gal-albums" value="${esc(it.album || "General")}" placeholder="Album…" data-galbum="${it.id}">
+          <select data-galbum="${it.id}">
+            ${albumOptions((it.album || "General").trim() || "General")}
+          </select>
           <input type="text" value="${esc(it.caption || "")}" placeholder="Caption…" data-gcap="${it.id}">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem">
             <label><input type="checkbox" data-gfeat="${it.id}" ${it.featured ? "checked" : ""}> Featured</label>
@@ -1165,10 +1173,25 @@ async function galleryPane() {
         </div>`).join("")}</div>` : `<p class="muted">No photos uploaded yet.</p>`}
     </div>`;
 
+  const albumSel = $("#gal-album-sel");
+  const albumNew = $("#gal-album-new");
+
+  albumSel.onchange = () => {
+    const isNew = albumSel.value === "__new__";
+    albumNew.style.display = isNew ? "inline-block" : "none";
+    if (isNew) albumNew.focus();
+  };
+
   $("#gal-up").onclick = async () => {
     const files = [...($("#gal-file").files ?? [])];
     if (!files.length) return alert("Pick at least one photo first.");
-    const album = $("#gal-album").value.trim() || "General";
+
+    let album = albumSel.value;
+    if (album === "__new__") {
+      album = albumNew.value.trim();
+      if (!album) return alert("Enter a name for the new album.");
+    }
+
     const caption = $("#gal-cap").value.trim();
     const featured = $("#gal-feat").checked;
     const btn = $("#gal-up"), status = $("#gal-status");
@@ -1203,10 +1226,11 @@ async function galleryPane() {
     }
   };
 
-  document.querySelectorAll("[data-galbum]").forEach((inp) => {
-    inp.onchange = async () => {
-      const album = inp.value.trim() || "General";
-      await c.from("gallery_photos").update({ album }).eq("id", inp.dataset.galbum);
+  document.querySelectorAll("[data-galbum]").forEach((sel) => {
+    sel.onchange = async () => {
+      const album = sel.value || "General";
+      const { error: err } = await c.from("gallery_photos").update({ album }).eq("id", sel.dataset.galbum);
+      if (err) alert(err.message);
     };
   });
 
@@ -1233,6 +1257,7 @@ async function galleryPane() {
     };
   });
 }
+
 
 
 function cropSponsorLogo(file) {

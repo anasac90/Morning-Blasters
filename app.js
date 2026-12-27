@@ -747,18 +747,118 @@ function matches() {
 }
 
 let galPhotos = [];
-const GAL_INIT_LIMIT = 8;   // Photos shown in "All Moments" initially
-const GAL_STEP_LIMIT = 8;   // Photos revealed per "Load more" click
-const GAL_CAROUSEL_MAX = 10; // Max photos loaded per album carousel
+const GAL_INIT_LIMIT = 8;
+const GAL_STEP_LIMIT = 8;
+const GAL_CAROUSEL_MAX = 10;
 let galShown = GAL_INIT_LIMIT;
+let galFilter = "ALL";
 
 const galTileHtml = (p, idx) => {
   const cap = esc(p.caption || "");
+  const alb = esc((p.album || "General").trim() || "General");
   return `<figure class="gal-tile" data-gal-idx="${idx}" role="button" tabindex="0">
-    <img src="${esc(p.photo_url)}" alt="${cap || "Morning Blasters"}" loading="lazy" onload="this.classList.add('is-loaded')">
+    <div class="gal-tile-img">
+      <img src="${esc(p.photo_url)}" alt="${cap || alb}" loading="lazy" decoding="async" onload="this.classList.add('is-loaded')">
+      <span class="gal-zoom-dot" aria-hidden="true">⤢</span>
+    </div>
     ${cap ? `<figcaption>${cap}</figcaption>` : ""}
   </figure>`;
 };
+
+function renderGalleryContent() {
+  // Group photos by album while keeping original global index for the lightbox
+  const albumMap = new Map();
+  galPhotos.forEach((p, idx) => {
+    const key = (p.album || "General").trim() || "General";
+    if (!albumMap.has(key)) albumMap.set(key, []);
+    albumMap.get(key).push({ p, idx });
+  });
+
+  const albumNames = [...albumMap.keys()];
+  if (galFilter !== "ALL" && !albumMap.has(galFilter)) galFilter = "ALL";
+
+  // 1. Scrollable Album Filter Pills
+  const pillsHtml = `
+    <div class="gal-pills" role="tablist" aria-label="Filter by album">
+      <button type="button" class="gal-pill ${galFilter === "ALL" ? "on" : ""}" data-album-filter="ALL">
+        ✨ All <span class="gal-pill-cnt">${galPhotos.length}</span>
+      </button>
+      ${albumNames.map((name) => `
+        <button type="button" class="gal-pill ${galFilter === name ? "on" : ""}" data-album-filter="${esc(name)}">
+          ${esc(name)} <span class="gal-pill-cnt">${albumMap.get(name).length}</span>
+        </button>`).join("")}
+    </div>`;
+
+  // 2. Fluid Album Carousels (shown in "All" view)
+  const carouselsHtml = galFilter === "ALL"
+    ? [...albumMap.entries()].map(([albumName, entries], aIdx) => {
+      const visible = entries.slice(0, GAL_CAROUSEL_MAX);
+      const hasMore = entries.length > GAL_CAROUSEL_MAX;
+      return `
+          <section class="gal-album-sec">
+            <div class="gal-album-head">
+              <div class="gal-album-title">
+                <h3>${esc(albumName)}</h3>
+                <span class="gal-count-pill">${entries.length}</span>
+              </div>
+              <div class="gal-album-ctrl">
+                <button type="button" class="gal-view-all" data-album-filter="${esc(albumName)}">View all ›</button>
+                <button type="button" class="gal-car-btn" data-car-scroll="-1" data-car-id="car-${aIdx}" aria-label="Scroll left">‹</button>
+                <button type="button" class="gal-car-btn" data-car-scroll="1" data-car-id="car-${aIdx}" aria-label="Scroll right">›</button>
+              </div>
+            </div>
+            <div class="gal-carousel" id="car-${aIdx}">
+              ${visible.map(({ p, idx }) => {
+        const cap = esc(p.caption || albumName);
+        const dt = p.created_at ? dayName(p.created_at) : "";
+        return `<button type="button" class="gal-car-slide" data-gal-idx="${idx}">
+                  <img src="${esc(p.photo_url)}" alt="${cap}" loading="lazy" decoding="async">
+                  <span class="gal-zoom-dot" aria-hidden="true">⤢</span>
+                  <div class="gal-slide-cap">
+                    <span>${cap}</span>
+                    ${dt ? `<small>${dt}</small>` : ""}
+                  </div>
+                </button>`;
+      }).join("")}
+              ${hasMore ? `
+                <button type="button" class="gal-car-slide gal-more-slide" data-album-filter="${esc(albumName)}">
+                  <b>+${entries.length - GAL_CAROUSEL_MAX}</b>
+                  <span>See full album</span>
+                </button>` : ""}
+            </div>
+          </section>`;
+    }).join("")
+    : "";
+
+  // 3. Masonry Grid (All Moments or Selected Album) with Reveal More
+  const activeEntries = galFilter === "ALL"
+    ? galPhotos.map((p, idx) => ({ p, idx }))
+    : albumMap.get(galFilter) || [];
+
+  const initialSlice = activeEntries.slice(0, galShown);
+  const remaining = activeEntries.length - initialSlice.length;
+
+  const gridHead = galFilter === "ALL"
+    ? "All Moments"
+    : `${esc(galFilter)} (${activeEntries.length})`;
+
+  const masonryHtml = `
+    <div class="gal-grid-head">
+      <h3 class="sec-head" style="margin:0">${gridHead}</h3>
+      ${galFilter !== "ALL" ? `<button type="button" class="gal-view-all" data-album-filter="ALL">← Back to all albums</button>` : ""}
+    </div>
+    <div class="gal-masonry" id="gal-masonry">
+      ${initialSlice.map(({ p, idx }) => galTileHtml(p, idx)).join("")}
+    </div>
+    ${remaining > 0 ? `
+      <div style="text-align:center;margin-top:14px">
+        <button type="button" class="btn alt" data-more-photos>
+          Reveal more pictures (${Math.min(GAL_STEP_LIMIT, remaining)} of ${remaining} left)
+        </button>
+      </div>` : ""}`;
+
+  return `<div class="gal-root" id="gal-root">${pillsHtml}${carouselsHtml}${masonryHtml}</div>`;
+}
 
 async function gallery() {
   try {
@@ -769,58 +869,10 @@ async function gallery() {
   if (!galPhotos.length) return `<div class="card muted">No photos yet.</div>`;
 
   galShown = GAL_INIT_LIMIT;
-
-  // Group photos by album
-  const albumMap = new Map();
-  galPhotos.forEach((p, idx) => {
-    const key = (p.album || "General").trim() || "General";
-    if (!albumMap.has(key)) albumMap.set(key, []);
-    albumMap.get(key).push({ p, idx });
-  });
-
-  // Per-album smooth horizontal carousels
-  const albumCarouselsHtml = [...albumMap.entries()].map(([albumName, entries], aIdx) => {
-    const visible = entries.slice(0, GAL_CAROUSEL_MAX);
-    return `
-      <section class="gal-album-sec">
-        <div class="gal-hero-head">
-          <h3>📁 ${esc(albumName)}</h3>
-          <div class="gal-album-ctrl">
-            <span class="muted">${entries.length} photo${entries.length > 1 ? "s" : ""}</span>
-            <button type="button" class="gal-car-btn" data-car-scroll="-1" data-car-id="car-${aIdx}" aria-label="Scroll left">‹</button>
-            <button type="button" class="gal-car-btn" data-car-scroll="1" data-car-id="car-${aIdx}" aria-label="Scroll right">›</button>
-          </div>
-        </div>
-        <div class="gal-carousel" id="car-${aIdx}">
-          ${visible.map(({ p, idx }) => {
-      const cap = esc(p.caption || albumName);
-      return `<button type="button" class="gal-car-slide" data-gal-idx="${idx}">
-              <img src="${esc(p.photo_url)}" alt="${cap}" loading="lazy">
-              <div class="gal-slide-cap"><span>${cap}</span></div>
-            </button>`;
-    }).join("")}
-        </div>
-      </section>`;
-  }).join("");
-
-  // Limited "All Moments" grid + Load more button
-  const initialSlice = galPhotos.slice(0, galShown);
-  const remaining = galPhotos.length - initialSlice.length;
-
-  const masonryHtml = `
-    <h3 class="sec-head" style="margin-top:18px">All Moments</h3>
-    <div class="gal-masonry" id="gal-masonry">
-      ${initialSlice.map((p, idx) => galTileHtml(p, idx)).join("")}
-    </div>
-    ${remaining > 0 ? `
-      <div style="text-align:center;margin-top:14px">
-        <button type="button" class="btn alt" data-more-photos>
-          Reveal more pictures (${Math.min(GAL_STEP_LIMIT, remaining)} of ${remaining} left)
-        </button>
-      </div>` : ""}`;
-
-  return albumCarouselsHtml + masonryHtml;
+  galFilter = "ALL";
+  return renderGalleryContent();
 }
+
 
 function openGalleryModal(startIdx) {
   if (!galPhotos.length) return;
@@ -1340,6 +1392,22 @@ view.addEventListener("click", async (e) => {
     return;
   }
 
+  const albFilter = e.target.closest("[data-album-filter]");
+  if (albFilter) {
+    galFilter = albFilter.dataset.albumFilter;
+    galShown = GAL_INIT_LIMIT;
+    const root = view.querySelector("#gal-root");
+    if (root) {
+      root.outerHTML = renderGalleryContent();
+      view.querySelector(".gal-pills .on")?.scrollIntoView({
+        behavior: "smooth",
+        inline: "center",
+        block: "nearest",
+      });
+    }
+    return;
+  }
+
   const carBtn = e.target.closest("[data-car-scroll]");
   if (carBtn) {
     const el = document.getElementById(carBtn.dataset.carId);
@@ -1352,14 +1420,21 @@ view.addEventListener("click", async (e) => {
 
   const morePhotos = e.target.closest("[data-more-photos]");
   if (morePhotos) {
-    const next = galPhotos.slice(galShown, galShown + GAL_STEP_LIMIT);
-    const startIdx = galShown;
+    const activeEntries = galFilter === "ALL"
+      ? galPhotos.map((p, idx) => ({ p, idx }))
+      : galPhotos
+        .map((p, idx) => ({ p, idx }))
+        .filter(({ p }) => ((p.album || "General").trim() || "General") === galFilter);
+
+    const next = activeEntries.slice(galShown, galShown + GAL_STEP_LIMIT);
     galShown += next.length;
+
     const grid = view.querySelector("#gal-masonry");
     if (grid && next.length) {
-      grid.insertAdjacentHTML("beforeend", next.map((p, i) => galTileHtml(p, startIdx + i)).join(""));
+      grid.insertAdjacentHTML("beforeend", next.map(({ p, idx }) => galTileHtml(p, idx)).join(""));
     }
-    const rem = galPhotos.length - galShown;
+
+    const rem = activeEntries.length - galShown;
     if (rem > 0) {
       morePhotos.textContent = `Reveal more pictures (${Math.min(GAL_STEP_LIMIT, rem)} of ${rem} left)`;
     } else {
