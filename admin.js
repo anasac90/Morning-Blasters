@@ -499,6 +499,7 @@ function dayObj() {
     }),
   };
 }
+
 async function preview() {
   const d = dayObj(); if (!d) return;
   const cv = await drawLineup(d), note = document.createElement("p"); note.className = "muted";
